@@ -1,0 +1,662 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+
+% --- Encoding & Typography (100% pdfLaTeX compatible on Overleaf) ---
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{colortbl}
+\usepackage{array}
+\usepackage{tikz}
+
+% --- Exact Palette Matched to Uploaded UCLA Logo & Seal ---
+\definecolor{UCLALogoBlue}{HTML}{007CC2}   % Vibrant Bruin Blue from UCLA logo background
+\definecolor{UCLADeepBlue}{HTML}{005587}   % Deeper UCLA Blue for crisp headings & footer band
+\definecolor{UCLALogoGold}{HTML}{FDB913}   % Rich Golden-Yellow from UCLA logo lettering
+\definecolor{UCLADarkGold}{HTML}{B47B00}   % Readable dark gold for white-background text
+\definecolor{TealAccent}{HTML}{0F766E}
+\definecolor{WarmAlert}{HTML}{B45309}
+\definecolor{CrimsonHighlight}{HTML}{B91C1C}
+\definecolor{SlateText}{HTML}{1E293B}
+\definecolor{MutedGray}{HTML}{64748B}
+\definecolor{SoftPanel}{HTML}{F1F5F9}
+\definecolor{SoftBlue}{HTML}{EAF5FC}
+\definecolor{SoftGold}{HTML}{FEF9E7}
+\definecolor{SoftTeal}{HTML}{F0FDFA}
+\definecolor{SoftAmber}{HTML}{FFFBEB}
+\definecolor{RuleGray}{HTML}{CBD5E1}
+
+% --- Minimalist Beamer Theme & Generous Usable Canvas ---
+\usetheme{default}
+\usecolortheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{blocks}[rounded][shadow=false]
+\setbeamersize{text margin left=0.75cm, text margin right=0.75cm}
+
+% Tighten display math skips globally to prevent vertical overflow
+\AtBeginDocument{%
+  \setlength{\abovedisplayskip}{4pt}%
+  \setlength{\belowdisplayskip}{4pt}%
+  \setlength{\abovedisplayshortskip}{2pt}%
+  \setlength{\belowdisplayshortskip}{2pt}%
+}
+
+\setbeamercolor{normal text}{fg=SlateText,bg=white}
+\setbeamercolor{structure}{fg=UCLADeepBlue}
+\setbeamercolor{frametitle}{fg=UCLADeepBlue,bg=white}
+\setbeamercolor{title}{fg=white,bg=UCLALogoBlue}
+\setbeamercolor{subtitle}{fg=SoftBlue}
+\setbeamercolor{author}{fg=white}
+\setbeamercolor{date}{fg=SoftBlue}
+\setbeamercolor{item}{fg=UCLALogoBlue}
+\setbeamercolor{subitem}{fg=MutedGray}
+\setbeamercolor{block title}{fg=UCLADeepBlue,bg=SoftBlue}
+\setbeamercolor{block body}{fg=SlateText,bg=SoftPanel}
+\setbeamercolor{alerted text}{fg=CrimsonHighlight}
+
+\setbeamerfont{title}{size=\LARGE,series=\bfseries}
+\setbeamerfont{subtitle}{size=\normalsize}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamerfont{block title}{size=\small,series=\bfseries}
+\setbeamerfont{footline}{size=\scriptsize}
+
+% --- Compact, Crisp Frame Title with UCLA Blue & Gold Accent Bar ---
+\setbeamertemplate{frametitle}{%
+  \vspace*{0.28em}%
+  \insertframetitle%
+  \ifx\insertframesubtitle\@empty\else%
+    \\[-0.18em]{\footnotesize\normalfont\color{MutedGray}\insertframesubtitle}%
+  \fi%
+  \vspace*{0.22em}%
+  {\color{UCLALogoGold}\rule{1.2cm}{1.6pt}}{\color{UCLALogoBlue!45!white}\rule{\dimexpr\textwidth-1.2cm\relax}{0.8pt}}%
+  \vspace*{-0.15em}%
+}
+
+% --- Clean Footline (Main Slides 1-12; Appendix labeled Backup) ---
+\newif\ifinbackup
+\inbackupfalse
+\setbeamertemplate{footline}{%
+  \ifnum\value{framenumber}>1
+    \leavevmode%
+    \hbox{%
+      \begin{beamercolorbox}[wd=0.80\paperwidth,ht=2.2ex,dp=1.0ex,leftskip=0.75cm]{normal text}%
+        \color{UCLADeepBlue}\scriptsize\textbf{UCLA} \color{MutedGray}\textbar{} CS 260D \textbar{} Client-Drift-Aware Adaptive Sparsification in FL
+      \end{beamercolorbox}%
+      \begin{beamercolorbox}[wd=0.20\paperwidth,ht=2.2ex,dp=1.0ex,rightskip=0.75cm,right]{normal text}%
+        \color{MutedGray}\scriptsize
+        \ifinbackup Backup\else \insertframenumber{} / 12\fi
+      \end{beamercolorbox}%
+    }%
+  \fi
+}
+
+% --- Safe Image Loader (renders real plots on Overleaf; placeholder if missing) ---
+\newcommand{\safeincludegraphics}[2][width=\linewidth]{%
+  \IfFileExists{#2}{%
+    \includegraphics[#1]{#2}%
+  }{%
+    \fcolorbox{RuleGray}{SoftPanel}{%
+      \parbox[c][2.6cm][c]{0.90\linewidth}{\centering
+        \footnotesize\textbf{\color{UCLADeepBlue}Figure Placeholder}\\
+        \scriptsize\color{MutedGray}\texttt{\detokenize{#2}}
+      }%
+    }%
+  }%
+}
+
+% --- Uploaded UCLA Logo Loader (seamlessly blends into UCLALogoBlue canvas) ---
+\newcommand{\uclalogo}{%
+  \IfFileExists{ucla_logo.png}{%
+    \includegraphics[height=1.18cm]{ucla_logo.png}%
+  }{%
+    \IfFileExists{Experiments_plots/ucla_logo.png}{%
+      \includegraphics[height=1.18cm]{Experiments_plots/ucla_logo.png}%
+    }{%
+      \IfFileExists{ucla_logo.jpg}{%
+        \includegraphics[height=1.18cm]{ucla_logo.jpg}%
+      }{%
+        % Fallback styled UCLA block wordmark matching #007CC2 & #FDB913
+        \begin{tikzpicture}[baseline=-0.5ex]
+          \node[inner sep=2pt, font=\sffamily\bfseries\fontsize{28}{30}\selectfont, text=white] at (0.03,-0.03) {UCLA};
+          \node[inner sep=2pt, font=\sffamily\bfseries\fontsize{28}{30}\selectfont, text=UCLALogoGold] at (0,0) {UCLA};
+        \end{tikzpicture}%
+      }%
+    }%
+  }%
+}
+
+% --- Uploaded UCLA Seal Loader (clean circular white medallion with golden ring) ---
+\newcommand{\uclasealbadge}[1]{%
+  \begin{tikzpicture}
+    \fill[white] (0,0) circle (1.08cm);
+    \begin{scope}
+      \clip (0,0) circle (1.02cm);
+      \node[inner sep=0pt] at (0,0) {\includegraphics[width=2.14cm,height=2.14cm,keepaspectratio]{#1}};
+    \end{scope}
+    \draw[UCLALogoGold, line width=2.2pt] (0,0) circle (1.08cm);
+    \draw[white, line width=0.7pt] (0,0) circle (1.15cm);
+  \end{tikzpicture}%
+}
+
+\newcommand{\uclaseal}{%
+  \IfFileExists{ucla_seal.png}{%
+    \uclasealbadge{ucla_seal.png}%
+  }{%
+    \IfFileExists{Experiments_plots/ucla_seal.png}{%
+      \uclasealbadge{Experiments_plots/ucla_seal.png}%
+    }{%
+      \IfFileExists{ucla_seal.jpg}{%
+        \uclasealbadge{ucla_seal.jpg}%
+      }{%
+        % Fallback crisp circular UCLA seal matching the uploaded blue/white/gold style
+        \begin{tikzpicture}[scale=0.92]
+          \fill[white] (0,0) circle (1.12cm);
+          \draw[UCLALogoGold, line width=2.2pt] (0,0) circle (1.12cm);
+          \draw[UCLALogoBlue, line width=1.4pt, dash pattern=on 1.5pt off 1.8pt] (0,0) circle (1.02cm);
+          \draw[UCLALogoBlue, line width=0.8pt] (0,0) circle (0.94cm);
+          \draw[UCLALogoBlue, line width=0.7pt] (0,0) circle (0.66cm);
+          % Star at top
+          \fill[UCLALogoBlue] (0,0.52) -- (0.04,0.42) -- (0.14,0.42) -- (0.06,0.36)
+                              -- (0.09,0.26) -- (0,0.32) -- (-0.09,0.26) -- (-0.06,0.36)
+                              -- (-0.14,0.42) -- (-0.04,0.42) -- cycle;
+          % Open book motif
+          \draw[UCLALogoBlue, line width=0.9pt] (-0.36,0.20) rectangle (0.36,-0.22);
+          \draw[UCLALogoBlue, line width=0.8pt] (0,0.20) -- (0,-0.22);
+          \node[UCLALogoBlue, font=\sffamily\bfseries\fontsize{5.2}{5.5}\selectfont] at (0,-0.36) {LET THERE BE LIGHT};
+          \node[UCLALogoBlue, font=\sffamily\bfseries\normalsize] at (0,-0.79) {UCLA};
+          \node[UCLALogoBlue, font=\sffamily\bfseries\fontsize{4.3}{4.6}\selectfont] at (0,0.79) {UNIVERSITY OF CALIFORNIA};
+        \end{tikzpicture}%
+      }%
+    }%
+  }%
+}
+
+% --- Metadata ---
+\title{Client-Drift-Aware Adaptive Sparsification\\for Communication-Efficient Federated Learning}
+\subtitle{Testing Whether Alignment Direction Matters at Matched Uplink Budgets}
+\author{[Team Member 1, Team Member 2, Team Member 3, Team Member 4, Team Member 5]}
+\institute{University of California, Los Angeles (UCLA)}
+\date{CS 260D Course Project Presentation}
+
+\begin{document}
+
+% =========================================================================
+% SLIDE 1: CLEAN UCLA COVER SLIDE (EXACT LOGO BLUE & GOLD + SEAL + LOGO)
+% =========================================================================
+{
+\setbeamercolor{background canvas}{bg=UCLALogoBlue}
+\begin{frame}[plain]
+  % Clean UCLA Gold top strip & Deep UCLA Blue bottom band
+  \begin{tikzpicture}[remember picture, overlay]
+    \fill[UCLALogoGold] (current page.north west) rectangle ([yshift=-0.18cm]current page.north east);
+    \fill[UCLADeepBlue] (current page.south west) rectangle ([yshift=0.62cm]current page.south east);
+    \fill[UCLALogoGold] ([yshift=0.62cm]current page.south west) rectangle ([yshift=0.67cm]current page.south east);
+  \end{tikzpicture}
+
+  \vspace*{0.42cm}
+  % Top row: Uploaded UCLA Logo + Course Tag (left) | Circular UCLA Seal (right)
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.73\textwidth}
+      \begin{tabular}{@{}c@{\hspace{0.42cm}}l@{}}
+        \raisebox{-0.45\height}{\uclalogo} &
+        \begin{minipage}[c]{0.62\linewidth}
+          {\color{white}\small\sffamily\bfseries Department of Computer Science}\\[3pt]
+          {\color{UCLALogoGold}\footnotesize\sffamily\bfseries CS 260D \quad$\cdot$\quad Course Project Presentation}
+        \end{minipage}
+      \end{tabular}
+    \end{column}
+    \begin{column}{0.25\textwidth}
+      \raggedleft
+      \uclaseal
+    \end{column}
+  \end{columns}
+
+  \vspace{0.48cm}
+  % Main Title & Subtitle
+  {\color{white}\fontsize{20}{24}\selectfont\bfseries Client-Drift-Aware Adaptive Sparsification\\for Communication-Efficient Federated Learning\par}
+  \vspace{0.26cm}
+  {\color{SoftBlue}\normalsize Does cosine alignment with the global update tell us how to divide a shared Top-$K$ uplink budget?\par}
+  \vspace{0.42cm}
+
+  {\color{UCLALogoGold}\rule{2.8cm}{2.2pt}}
+  \vspace{0.38cm}
+
+  % Team & Affiliation
+  {\color{white}\small\bfseries [Team Member 1, Team Member 2, Team Member 3, Team Member 4, Team Member 5]\par}
+  \vspace{0.10cm}
+  {\color{SoftBlue}\footnotesize University of California, Los Angeles \quad$\cdot$\quad 10-Minute Presentation}
+
+  \vfill
+  \vspace*{0.18cm}
+  {\color{white!90!SoftBlue}\scriptsize Fashion-MNIST \quad$\cdot$\quad 5 Clients \quad$\cdot$\quad 5 Seeds \quad$\cdot$\quad Exact Uplink \& Downlink Byte Accounting}
+  \vspace*{0.04cm}
+\end{frame}
+}
+
+% =========================================================================
+% SLIDE 2: MOTIVATION & RESEARCH QUESTION (0:30 - 1:20)
+% =========================================================================
+\begin{frame}{Motivation \& Research Question}{Why fixed-rate Top-$K$ sparsification may be suboptimal under non-IID data}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.50\textwidth}
+      \textbf{\color{UCLADeepBlue}\small The Bottleneck in Federated Learning}
+      \vspace{3pt}
+      \footnotesize
+      \begin{itemize}\setlength{\itemsep}{5pt}
+        \item FedAvg exchanges full model updates across repeated communication rounds.
+        \item \textbf{Top-$K$ sparsification} cuts uplink traffic by sending only the $K$ largest-magnitude coordinates.
+        \item \textbf{Limitation:} Standard Top-$K$ applies the \emph{same} sparsity rate to all clients, ignoring heterogeneity.
+        \item Under \textbf{non-IID} label skew, clients drift in different directions---updates do not contribute equally.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{block}{\color{UCLADeepBlue}Initial Hypothesis}
+        \footnotesize
+        Updates that \textbf{disagree} with the recent global direction may carry distinct local signal and deserve a \textbf{larger} Top-$K$ budget.
+        \vspace{3pt}
+
+        \scriptsize\color{MutedGray}\emph{Caveat:} Disagreement can also reflect noisy client drift---so direction must be tested empirically.
+      \end{block}
+      \vspace{0.22cm}
+      \begin{block}{\color{UCLADarkGold}Core Research Question}
+        \footnotesize
+        Holding \textbf{actual encoded uplink bytes} fixed, does client-dependent budget allocation beat uniform Top-$K$---and \textbf{which direction} works better?
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =========================================================================
+% SLIDE 3: RELATED WORK & LITERATURE TENSION (1:20 - 2:10)
+% =========================================================================
+\begin{frame}{Related Work: Two Opposite Signals in the Literature}{Isolating per-client budget allocation from client selection}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.22}
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{@{}p{0.23\textwidth}p{0.35\textwidth}p{0.37\textwidth}@{}}
+    \toprule
+    \textbf{Area / Prior Work} & \textbf{Core Mechanism} & \textbf{Gap Addressed by Our Study} \\
+    \midrule
+    \textbf{Drift Correction}\\
+    {\scriptsize FedAvg [1], SCAFFOLD [2]} &
+    Control variates correct local drift at extra state cost. &
+    We use drift as a lightweight \textbf{budget signal}, not a variance-reduction state. \\
+    \textbf{Fixed Compression}\\
+    {\scriptsize DGC [3], STC [4], EF [5, 11]} &
+    Top-$K$ + error feedback preserves convergence with one fixed rate. &
+    We keep the same Top-$K$ + EF primitive and vary \textbf{who gets more coordinates}. \\
+    \rowcolor{SoftGold}
+    \textbf{Favor Disagreement}\\
+    {\scriptsize DCCF [8] (2026)} &
+    Compresses \emph{low-discrepancy} clients more; couples selection + compression. &
+    Confounded by client selection; we fix participation and match uplink bytes. \\
+    \rowcolor{SoftBlue}
+    \textbf{Favor Agreement}\\
+    {\scriptsize CMFL [9], TCS [10]} &
+    Skips or shrinks updates that disagree with global direction. &
+    Directly opposes DCCF's rule---we test \textbf{both directions head-to-head}. \\
+    \bottomrule
+  \end{tabular}
+  \vspace{0.25cm}
+
+  \centering
+  \footnotesize\color{UCLADeepBlue}\textbf{Positioning:} Same Top-$K$ + Error Feedback, fixed participation, exact byte-matched comparison of \emph{High-} vs.\ \emph{Low-alignment} priority.
+\end{frame}
+
+% =========================================================================
+% SLIDE 4: PROBLEM FORMULATION & DRIFT SIGNAL (2:10 - 3:05)
+% =========================================================================
+\begin{frame}{Problem Formulation \& Cosine Alignment Signal}{Measuring client drift with a lightweight $O(d)$ vector check}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \textbf{\color{UCLADeepBlue}\small Federated Objective \& Local Delta}
+      \footnotesize
+      \[
+        F(w) = \sum_{i=1}^{N} \frac{n_i}{n} F_i(w), \qquad w \in \mathbb{R}^d
+      \]
+      \begin{itemize}\setlength{\itemsep}{4pt}
+        \item Client $i$ trains locally from $w_t$ to $w_{t,i}$, forming local delta $\Delta_{t,i} = w_{t,i} - w_t$.
+        \item Previous global delta: $g_{t-1} = w_t - w_{t-1}$.
+        \item Server aggregates reconstructed sparse updates with sample weights $\alpha_{t,i} = n_i/n$.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{\color{UCLADeepBlue}Cosine Alignment Score ($t > 0$)}
+        \footnotesize
+        \[
+          s_{t,i} = \frac{\langle \Delta_{t,i},\, g_{t-1} \rangle}{\|\Delta_{t,i}\|_2 \,\|g_{t-1}\|_2} \in [-1, 1]
+        \]
+        \scriptsize
+        \begin{itemize}\setlength{\itemsep}{2.5pt}
+          \item High $s_{t,i}$ $\Rightarrow$ aligned with recent global progress.
+          \item Low / negative $s_{t,i}$ $\Rightarrow$ strong client drift.
+          \item Near-zero norm or $t=0$ $\Rightarrow$ fallback to default quota.
+        \end{itemize}
+      \end{block}
+      \vspace{0.18cm}
+      \begin{block}{\color{UCLADarkGold}Exact Byte Accounting}
+        \scriptsize
+        We measure actual encoded uplink bytes $B_{\text{up}}$ (values + indices + header) \emph{and} explicit downlink bytes to broadcast $g_{t-1}$.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =========================================================================
+% SLIDE 5: PROPOSED METHOD (THRESHOLD + RANKING + EF) (3:05 - 4:10)
+% =========================================================================
+\begin{frame}{Method: Threshold Rule, Error Feedback \& Ranking Allocation}{Two budget-allocation rules sharing the exact same Top-$K$ + EF pipeline}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{\color{UCLADeepBlue}1. Original Two-Level Threshold Rule}
+        \scriptsize
+        For fixed threshold $\tau = 0.5$ and quota $k_{t,i} = \lceil r_{t,i} d \rceil$:
+        \[
+          r_{t,i} =
+          \begin{cases}
+            r_{\text{low}} = 0.10 & \text{if } s_{t,i} \ge \tau,\\
+            r_{\text{high}} = 0.30 & \text{if } s_{t,i} < \tau,\\
+            r_{\text{default}} = 0.20 & \text{if } t=0 \text{ or norm}\approx 0.
+          \end{cases}
+        \]
+        Gives \emph{more} coordinates to low-alignment clients.
+      \end{block}
+      \vspace{0.16cm}
+      \begin{block}{\color{SlateText}Shared Top-$K$ + Error Feedback}
+        \scriptsize
+        \vspace{-2pt}
+        \[
+          u_{t,i} = \Delta_{t,i} + e_{t,i}, \quad
+          c_{t,i} = \operatorname{TopK}(u_{t,i}, k_{t,i}), \quad
+          e_{t+1,i} = u_{t,i} - c_{t,i}.
+        \]
+        \vspace{-4pt}
+        Discarded coordinates accumulate in $e_{t,i}$ across rounds.
+      \end{block}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \begin{block}{\color{UCLALogoBlue}2. Matched-Budget Ranking Rule (Ablation)}
+        \scriptsize
+        Given fixed round budget $K_t = \sum_{i=1}^N k_{t,i}$, start from $\bar{k}_t = \lfloor K_t/N \rfloor$ and transfer $\Delta k_t = \lfloor \bar{k}_t / 4 \rfloor$:
+        \vspace{2pt}
+        \begin{itemize}\setlength{\itemsep}{3pt}
+          \item Extremes: $i_{\max} = \arg\max_i s_{t,i}$, \quad $i_{\min} = \arg\min_i s_{t,i}$.
+          \item \textbf{\color{UCLADeepBlue}High-similarity priority:}
+            \[
+              k_{t,i_{\max}} \leftarrow \bar{k}_t + \Delta k_t, \qquad k_{t,i_{\min}} \leftarrow \bar{k}_t - \Delta k_t
+            \]
+          \item \textbf{\color{UCLADarkGold}Low-similarity priority:} swaps $i_{\max}$ and $i_{\min}$.
+        \end{itemize}
+        \vspace{2pt}
+        \textbf{Key property:} Preserves \emph{exact} per-round encoded uplink bytes $K_t$, avoiding threshold saturation.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =========================================================================
+% SLIDE 6: EXPERIMENTAL SETUP & FAIRNESS CONTROLS (4:10 - 4:55)
+% =========================================================================
+\begin{frame}{Experimental Setup \& Fairness Controls}{Controlled Fashion-MNIST benchmark with exact byte-level accounting}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \textbf{\color{UCLADeepBlue}\small Dataset, Model \& Training}
+      \vspace{3pt}
+      \footnotesize
+      \begin{itemize}\setlength{\itemsep}{4pt}
+        \item \textbf{Dataset:} Fashion-MNIST (55k train / 5k val / 10k held-out test).
+        \item \textbf{Model:} Small PyTorch CNN, $d = 105{,}866$ trainable parameters.
+        \item \textbf{Partitions:} $N=5$ clients, full participation; IID vs.\ label-skewed non-IID.
+        \item \textbf{Optimization:} $T=10$ rounds, 1 local epoch/round, SGD ($\eta=0.03$, batch size 64).
+        \item \textbf{Replicates:} 5 seeds ($256, 512, 1024, 2048, 4096$).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \textbf{\color{UCLADeepBlue}\small Baselines \& Wire Format}
+      \vspace{3pt}
+      \footnotesize
+      \begin{itemize}\setlength{\itemsep}{4pt}
+        \item \textbf{5 Methods:} Dense, Fixed10 ($k=10{,}587$), Fixed30 ($k=31{,}760$), \textbf{Matched} (constant rate matching Adaptive's avg uplink), Adaptive ($\tau=0.5$).
+        \item \textbf{Strict Controls:} Identical init, data splits, local steps, and error feedback per seed.
+        \item \textbf{Wire Accounting (Decimal MB, $10^6$ B):}
+          \begin{itemize}\setlength{\itemsep}{2pt}
+            \item \scriptsize Dense broadcast ($w_t$ or $g_{t-1}$): $4d + 13 = 423{,}477$ B/client.
+            \item \scriptsize Sparse uplink: $8k_{t,i} + 13$ B (\texttt{int32} idx + \texttt{float32} val + 13B header).
+          \end{itemize}
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =========================================================================
+% SLIDE 7: MAIN RESULTS - ACCURACY (FIG 1 + TABLES 1 & 2) (4:55 - 5:50)
+% =========================================================================
+\begin{frame}{Main Results: Original Threshold Rule vs.\ Baselines}{Strong uplink savings on IID, but no gain over budget-matched Top-$K$ on non-IID}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.53\textwidth}
+      \centering
+      \safeincludegraphics[width=\linewidth,height=4.7cm,keepaspectratio]{Experiments_plots/accuracy_mean_std.png}
+      \vspace{0.12cm}
+
+      {\scriptsize\color{MutedGray}Figure 1: Final test accuracy across 5 seeds after 10 rounds (different vertical scales).}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \scriptsize
+      \textbf{\color{UCLADeepBlue}Summary (Mean $\pm$ SD, 5 Seeds)}
+      \vspace{3pt}
+
+      \renewcommand{\arraystretch}{1.12}
+      \setlength{\tabcolsep}{4pt}
+      \resizebox{\linewidth}{!}{%
+        \begin{tabular}{@{}lcc@{}}
+          \toprule
+          \textbf{Method} & \textbf{IID (\%)} & \textbf{Non-IID (\%)} \\
+          \midrule
+          \rowcolor{SoftBlue}
+          \textbf{Adaptive} & \textbf{86.22 $\pm$ 0.08} & \textbf{60.03 $\pm$ 4.50} \\
+          Dense & 86.45 $\pm$ 0.06 & 67.02 $\pm$ 4.25 \\
+          Fixed10 & 86.15 $\pm$ 0.14 & 58.98 $\pm$ 3.80 \\
+          Fixed30 & 86.41 $\pm$ 0.06 & 59.44 $\pm$ 3.48 \\
+          Matched & 86.20 $\pm$ 0.03 & 60.29 $\pm$ 3.82 \\
+          \bottomrule
+        \end{tabular}%
+      }
+      \vspace{0.18cm}
+
+      \begin{itemize}\setlength{\itemsep}{3pt}
+        \item \textbf{IID:} $-0.236$ pp vs.\ Dense with \textbf{78.0\%} uplink cut; tied with Matched ($+0.014$ pp).
+        \item \textbf{Non-IID:} \textbf{$-6.992$ pp} below Dense (5/5 seeds) and $-0.262$ pp below Matched.
+        \item \color{CrimsonHighlight}\textbf{Takeaway:} Original rule fails to beat budget-matched fixed Top-$K$.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =========================================================================
+% SLIDE 8: COMMUNICATION BREAKDOWN & CONVERGENCE (FIGS 2 & 5) (5:50 - 6:40)
+% =========================================================================
+\begin{frame}{Communication Cost \& Non-IID Validation Dynamics}{Uplink shrinks, but explicit $g_{t-1}$ broadcast raises total bytes; compressed runs oscillate}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \safeincludegraphics[width=\linewidth,height=3.75cm,keepaspectratio]{Experiments_plots/communication_breakdown.png}
+      \vspace{0.08cm}
+
+      {\scriptsize\color{MutedGray}Figure 2: Cumulative uplink (solid) vs.\ downlink (hatched).}
+      \vspace{0.12cm}
+      \begin{itemize}\setlength{\itemsep}{2.5pt}
+        \item \scriptsize Uplink cut: \textbf{78.0\%} (IID, 4.66 vs.\ 21.17 MB) and \textbf{42.8\%} (non-IID, 12.11 vs.\ 21.17 MB).
+        \item \scriptsize Downlink doubles (40.23 vs.\ 21.17 MB) $\Rightarrow$ total bytes (52.34 MB) exceed Dense (42.35 MB).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \safeincludegraphics[width=\linewidth,height=3.75cm,keepaspectratio]{Experiments_plots/noniidAccuracyPlots.png}
+      \vspace{0.08cm}
+
+      {\scriptsize\color{MutedGray}Figure 5: Non-IID validation accuracy vs.\ round \& uplink.}
+      \vspace{0.12cm}
+      \begin{itemize}\setlength{\itemsep}{2.5pt}
+        \item \scriptsize Dense rises steadily across all 10 rounds.
+        \item \scriptsize All compressed non-IID methods show late-round oscillations (including a drop from round 9 to 10).
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =========================================================================
+% SLIDE 9: ROOT-CAUSE DIAGNOSIS (6:40 - 7:25)
+% =========================================================================
+\begin{frame}{Root-Cause Diagnosis: Why Did Threshold Adaptive Stall?}{Two distinct failure modes revealed by inspecting per-round client logs}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{\color{CrimsonHighlight}Failure Mode 1: Threshold Saturation}
+        \footnotesize
+        The fixed threshold $\tau = 0.5$ rarely separated clients within a round:
+        \vspace{4pt}
+        \begin{itemize}\setlength{\itemsep}{4pt}
+          \item \textbf{IID:} Different quotas in \textbf{0 / 50} seed-rounds (all $s_{t,i} \ge 0.5 \Rightarrow$ everyone got 10\%).
+          \item \textbf{Non-IID:} Different quotas in only \textbf{5 / 50} seed-rounds (most $s_{t,i} < 0.5$, down to $-0.063$ in seed 4096).
+        \end{itemize}
+        \vspace{4pt}
+        \scriptsize\color{MutedGray}Result: Adaptive effectively degenerated into a nearly uniform policy.
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{\color{UCLADarkGold}Failure Mode 2: Wrong Priority Direction?}
+        \footnotesize
+        In the 5 rounds where quotas \emph{did} differ, the rule gave \textbf{more} coordinates to low-alignment clients.
+        \vspace{4pt}
+        \begin{itemize}\setlength{\itemsep}{4pt}
+          \item Reversing those 5 rounds alone raised CPU-replayed non-IID accuracy from \textbf{59.83\% $\to$ 61.60\%}.
+          \item \textbf{New question:} What if we enforce quota differentiation in \emph{every} round at the \emph{exact same} uplink byte budget?
+        \end{itemize}
+        \vspace{4pt}
+        \scriptsize\color{UCLALogoBlue}\textbf{$\Rightarrow$ Motivates Matched-Uplink Ranking Ablation (Sec.\ 6.5).}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =========================================================================
+% SLIDE 10: MATCHED-UPLINK ALLOCATION ABLATION (TABLE 3 & FIG 6) (7:25 - 8:30)
+% =========================================================================
+\begin{frame}{Matched-Uplink Allocation Ablation: Direction Matters}{Prioritizing high-alignment clients wins on every seed under label skew}
+  \centering
+  \safeincludegraphics[width=0.90\linewidth,height=3.05cm,keepaspectratio]{Experiments_plots/allocation_accuracy.png}
+  \vspace{0.16cm}
+
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.54\textwidth}
+      \renewcommand{\arraystretch}{1.15}
+      \setlength{\tabcolsep}{4pt}
+      \resizebox{\linewidth}{!}{%
+        \begin{tabular}{@{}lccc@{}}
+          \toprule
+          \textbf{Policy (Matched Uplink)} & \textbf{Non-IID Arch.} & \textbf{Fix 30\%} & \textbf{IID Arch.} \\
+          \midrule
+          Adaptive Replay & 59.83 $\pm$ 4.44 & --- & --- \\
+          Uniform & 60.97 $\pm$ 3.74 & 59.16 $\pm$ 3.56 & 86.20 $\pm$ 0.10 \\
+          Low-sim priority & 58.14 $\pm$ 5.44 & 57.91 $\pm$ 4.72 & 86.21 $\pm$ 0.10 \\
+          \rowcolor{SoftGold}
+          \textbf{High-sim priority} & \textbf{63.91 $\pm$ 4.01} & \textbf{62.29 $\pm$ 3.13} & \textbf{86.18 $\pm$ 0.07} \\
+          \bottomrule
+        \end{tabular}%
+      }
+    \end{column}
+    \begin{column}{0.43\textwidth}
+      \scriptsize
+      \begin{itemize}\setlength{\itemsep}{3.5pt}
+        \item \textbf{\color{UCLADeepBlue}Archived Non-IID:} High-sim hits \textbf{63.91\%} (\textbf{$+$4.08 pp} vs.\ replay [4/5], \textbf{$+$2.94 pp} vs.\ Uniform [5/5]).
+        \item \textbf{\color{UCLADeepBlue}Fixed 30\% Non-IID:} \textbf{$+$3.13 pp} over Uniform, winning \textbf{5 / 5 seeds} without any prior run.
+        \item \textbf{IID:} All three within \textbf{0.032 pp} (benefit is specific to non-IID drift).
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =========================================================================
+% SLIDE 11: CRITICAL THINKING - TRADE-OFFS & LIMITATIONS (8:30 - 9:20)
+% =========================================================================
+\begin{frame}{Critical Analysis: System Trade-offs \& Limitations}{Honest accounting of downlink overhead, caching, and experimental scope}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \textbf{\color{UCLADeepBlue}\small 1. Downlink Overhead \& Caching Path}
+      \vspace{3pt}
+      \footnotesize
+      \begin{itemize}\setlength{\itemsep}{4pt}
+        \item Under fixed 30\% non-IID budget, High-sim priority uses \textbf{52.94 MB} total vs.\ \textbf{33.88 MB} for Uniform ($+19.06$ MB from $g_{t-1}$).
+        \item \textbf{Full-participation fix:} Clients cache $w_{t-1}$ and compute $g_{t-1} = w_t - w_{t-1}$ locally $\Rightarrow$ \textbf{zero extra downlink}.
+        \item \textbf{Partial participation:} Returning clients miss $w_{t-1}$ and need catch-up or broadcast.
+        \item \textbf{Coordination:} Deployed ranking exchanges scalar $s_{t,i}$ and quota $k_{t,i}$ (tiny vs.\ model).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{\color{UCLADarkGold}\small 2. Scope \& Interpretation Caveats}
+      \vspace{3pt}
+      \footnotesize
+      \begin{itemize}\setlength{\itemsep}{4pt}
+        \item \textbf{Mechanism:} Likely preserves global descent rather than amplifying noisy client drift---but cosine similarity is a proxy, not causal proof.
+        \item \textbf{Gap to Dense:} High-sim priority (63.91\%) narrows the gap to Dense (67.02\%), but compression loss remains.
+        \item \textbf{Scale limits:} Fashion-MNIST, small CNN, $N=5$ clients, 10 rounds, and pairwise max/min transfer only.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =========================================================================
+% SLIDE 12: TAKEAWAYS & FUTURE DIRECTIONS (9:20 - 10:00)
+% =========================================================================
+\begin{frame}{Key Takeaways \& Future Directions}{From a negative initial result to a clear allocation principle}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{\color{UCLADeepBlue}What We Learned}
+        \footnotesize
+        \begin{enumerate}\setlength{\itemsep}{4.5pt}
+          \item \textbf{Fixed thresholds break under skew:} $\tau=0.5$ collapsed to uniform quotas in 45/50 non-IID and 50/50 IID rounds.
+          \item \textbf{Direction matters:} Under label skew, \textbf{high-alignment} priority beats uniform by \textbf{+3.13 pp (5/5 seeds)} at identical uplink bytes.
+          \item \textbf{Byte accounting is essential:} Downlink $g_{t-1}$ dominates total traffic unless cached.
+        \end{enumerate}
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{\color{UCLADarkGold}Next Steps Before / Beyond Final Report}
+        \footnotesize
+        \begin{itemize}\setlength{\itemsep}{4.5pt}
+          \item \textbf{Continuous allocation:} Generalize pairwise max/min transfer to proportional quotas across all $N$ clients.
+          \item \textbf{Broader benchmarks:} Dirichlet non-IID ($\alpha \in \{0.1, 0.5\}$), CIFAR-10 / larger models, more rounds \& clients.
+          \item \textbf{Cached protocol:} Implement local $w_{t-1}$ caching under partial participation and measure total bytes.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+  \vspace{0.35cm}
+  \centering
+  {\normalsize\bfseries\color{UCLADeepBlue}Thank You! \quad Questions \& Feedback?}
+\end{frame}
+
+% =========================================================================
+% BACKUP SLIDES FOR 15-MINUTE TA Q&A
+% =========================================================================
+\appendix
+\inbackuptrue
+
+\begin{frame}{Backup A: Per-Seed Final Test Accuracy Heatmap}{Inspecting seed-level variance across all 5 seeds}
+  \centering
+  \safeincludegraphics[width=0.90\linewidth,height=5.1cm,keepaspectratio]{Experiments_plots/accuracy_per_seed.png}
+  \vspace{0.12cm}
+
+  {\footnotesize\color{MutedGray}Figure 3: Final test accuracy (\%) per seed after 10 rounds. Cross-seed variance reflects partition difficulty, motivating within-seed paired comparisons.}
+\end{frame}
+
+\begin{frame}{Backup B: IID Validation Accuracy Curves}{Smooth convergence and 78\% uplink savings under IID data}
+  \centering
+  \safeincludegraphics[width=0.90\linewidth,height=5.1cm,keepaspectratio]{Experiments_plots/iidAccuracyPlots.png}
+  \vspace{0.12cm}
+
+  {\footnotesize\color{MutedGray}Figure 4: IID validation accuracy vs.\ communication round (left) and cumulative uplink MB (right).}
+\end{frame}
+
+\end{document}

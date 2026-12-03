@@ -1,0 +1,9 @@
+seed,setting,method,test_accuracy,adaptive_accuracy,delta_pp,local_replay_accuracy,delta_vs_local_replay_pp,local_control_method,local_control_accuracy,delta_vs_local_control_pp,changed_rounds,uplink_bytes,downlink_bytes,total_bytes
+1,noniid,uniform_matched,0.6714,,,,,uniform_matched,0.6714,0.0,0,12704650,21173850,33878500
+1,noniid,rank_adaptive,0.6125,,,,,uniform_matched,0.6714,-5.889999999999995,9,12704650,21173850,33878500
+1,noniid,rank_reverse,0.6615,,,,,uniform_matched,0.6714,-0.990000000000002,9,12704650,21173850,33878500
+1,noniid,reweight_high,0.6716,,,,,uniform_matched,0.6714,0.019999999999997797,0,12704650,21173850,33878500
+16,noniid,uniform_matched,0.6277,,,,,uniform_matched,0.6277,0.0,0,12704650,21173850,33878500
+16,noniid,rank_adaptive,0.6266,,,,,uniform_matched,0.6277,-0.10999999999999899,9,12704650,21173850,33878500
+16,noniid,rank_reverse,0.6216,,,,,uniform_matched,0.6277,-0.6099999999999994,9,12704650,21173850,33878500
+16,noniid,reweight_high,0.5831,,,,,uniform_matched,0.6277,-4.460000000000008,0,12704650,21173850,33878500

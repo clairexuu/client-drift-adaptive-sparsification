@@ -1,0 +1,713 @@
+\documentclass[10pt,letterpaper,twocolumn]{article}
+\usepackage[margin=0.75in,columnsep=0.3in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{placeins}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\captionsetup[table]{position=top,skip=8pt}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue!55!black,citecolor=blue!55!black,urlcolor=blue!55!black}
+\newcommand{\safeincludegraphics}[2][width=0.95\linewidth]{%
+  \IfFileExists{#2}{%
+    \includegraphics[#1]{#2}%
+  }{%
+    \framebox{\parbox{0.85\linewidth}{\centering
+      \vspace{2.2cm}
+      \textbf{Image Placeholder (Preview Mode)} \\
+      \small\textit{Overleaf will automatically render} \texttt{\detokenize{#2}}
+      \vspace{2.2cm}
+    }}%
+  }%
+}
+% Let full-width floats share a page so tables do not drift to the end
+\setcounter{dbltopnumber}{3}
+\renewcommand{\dbltopfraction}{0.85}
+\renewcommand{\dblfloatpagefraction}{0.75}
+\setcounter{topnumber}{3}
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.75}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.65em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.65em}{}
+\title{Client-Drift-Aware Adaptive Sparsification\\for Communication-Efficient Federated Learning}
+\author{Ziwen Chen \quad Bo Hu \quad Stephanie Hwang \quad Xinyi Xu\\
+University of California, Los Angeles}
+\date{}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+In Federated Learning with Top-$K$ sparsification, clients send their largest 
+coordinates of model updates to reduce uplink cost. Given a fixed uplink 
+budget across clients, we study whether some clients should send more 
+coordinates, based on cosine similarity between each client's update and 
+the previous global update. We call clients with low similarity divergent
+and clients with high similarity aligned.
+We first propose Adaptive, which gives more budget to divergent
+clients because their updates may carry unique information, and run experiments 
+on Fashion-MNIST with five clients. However, Adaptive 
+rarely assigns clients different budget and the result is similar to fixed 
+Top-$K$ at the same uplink cost under both IID and label-skewed non-IID 
+partitions. 
+We therefore fix each round's uplink budget and vary the Adaptive rule
+in three ways: Uniform splits the budget evenly, Aligned favors the 
+most aligned client, and Divergent favors the most divergent client. Under 
+label-skewed non-IID data over 15 seeds, Divergent reaches 59.9\% test 
+accuracy, significantly below Uniform's 62.9\%. Aligned reaches 64.1\%, 
+which is a small gain over Uniform.
+Under IID data, all allocations perform the same. 
+Because every client participates in every round, clients can compute the 
+reference update locally, so ranking adds no downlink cost. These results 
+suggest that sparsification budgets should not be shifted toward divergent 
+clients.
+\end{abstract}
+
+\section{Introduction}
+
+Federated learning (FL) trains a global model with data on clients' devices. 
+In Federated Averaging (FedAvg), the server sends the global model to
+clients, clients train it locally and send it back, and the server averages
+the returned models \cite{fedavg}.
+As the model grows and the number of clients increases, communication becomes 
+a major cost. In Top-$K$ sparsification, each client sends only the largest coordinates
+of its model update. However, fixed Top-$K$ treats all client updates equally, 
+while clients might have different data distributions.
+
+Under non-independent and identically distributed (non-IID) data across
+clients, client updates may move in different directions. Prior work
+disagrees on how to treat such divergent updates. Drift-correction methods
+such as FedProx~\cite{fedprox} and SCAFFOLD~\cite{scaffold} treat
+divergence as harmful and limit it during local training. In contrast, DCCF~\cite{sun2026dccf} gives divergent
+clients more budget, because they may have data that other clients do
+not. We study how different allocation methods perform when clients share a
+fixed uplink budget.
+
+We first propose Adaptive, a lightweight sparsification rule that
+follows the same direction as DCCF. Each
+client compares its update with the previous global update using cosine
+similarity. Clients with low similarity are divergent, and clients with
+high similarity are aligned. Adaptive gives a larger budget to clients whose similarity falls below a
+fixed threshold. 
+Adaptive keeps the standard Top-$K$ compressor and changes how
+much each client sends, so we can test whether client-dependent budgets
+beat fixed Top-$K$ at the same uplink cost. We find that Adaptive rarely gives clients different
+budgets, because all clients usually fall on the same side of this
+threshold. We therefore fix each round's uplink budget and vary the Adaptive
+rule in three ways: Uniform splits the budget evenly, Aligned favors the
+most aligned client, and Divergent favors the most divergent client.
+
+On Fashion-MNIST, Adaptive performs similarly to fixed Top-$K$ at the same
+uplink cost. Under label-skewed non-IID data, Divergent is significantly
+worse than Uniform, while Aligned gives only a small gain. Under IID
+data, all allocations perform the same. These results agree with
+drift-correction methods. Our contributions are:
+\begin{itemize}[nosep]
+  \item We compare Adaptive with Dense FedAvg and with fixed Top-$K$
+  at the same uplink cost, under IID and non-IID data.
+  \item We design an allocation ablation that compares Uniform, Aligned,
+  and Divergent with exactly the same uplink budget in every round.
+  \item We show that under label skew on Fashion-MNIST, shifting budget
+  toward divergent clients is significantly worse than splitting it
+  evenly over 15 seeds, and that ranking adds no downlink cost because
+  clients can compute the reference update locally.
+\end{itemize}
+
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Client drift.}
+When client data are non-IID, the local SGD steps in FedAvg~\cite{fedavg} pull each client toward its own optimum, a problem known as \emph{client drift}. Drift slows convergence and can bias the global model. FedProx~\cite{fedprox} adds a proximal term to each client's local loss that penalizes moving far from the global model. SCAFFOLD~\cite{scaffold} corrects drift with control variates, at the cost of extra state exchanged every round. Both methods treat divergence as harmful, and neither reduces how much each client sends. Instead of correcting drift, we use it as a signal for how much each client should send.
+
+\paragraph{Communication compression.}
+Top-$K$ sparsification sends only the largest coordinates of each update. Deep Gradient Compression~\cite{dgc} shows that it preserves accuracy while sending a small fraction of each gradient, and Sparse Ternary Compression~\cite{nonIID} shows that non-IID client data make compression more damaging in FL. Error feedback keeps the dropped coordinates locally and adds them to the next update, so Top-$K$ converges at the same rate as uncompressed SGD~\cite{stich2018sparsified,ef}. All of these methods give every client the same compression rate, even though non-IID clients send very different updates. We keep their Top-$K$ compressor and error feedback, and change only how the budget is split across clients.
+
+\paragraph{Client-dependent communication.}
+Some methods adapt the compression level over rounds~\cite{han2020adaptive} or per client~\cite{honig2022dadaquant}, but neither uses the direction of client updates. Others use the previous global update to decide what to send, and they disagree on direction. CMFL~\cite{wang2019cmfl} skips uploads from clients whose update signs disagree with the global update, and Time-Correlated Sparsification~\cite{ozfatura2021tcs} builds a shared Top-$K$ mask from the previous global update. Both treat agreement with the global update as a sign that an update is important, and CMFL drops whole updates rather than adjusting their size. DCCF~\cite{sun2026dccf} does the opposite: it compresses aligned clients more and gives divergent clients more budget. However, DCCF also changes which clients participate, so it is hard to tell which change causes its gains. No prior work compares the two directions under the same uplink budget. Adaptive follows the same direction as DCCF, but we keep participation fixed and change only each client's Top-$K$ budget. We then compare Uniform, Aligned, and Divergent at the same per-round uplink budget.
+
+\section{Problem Formulation}
+
+Let there be $N$ clients. Client $i$ owns a local dataset $D_i$ with $n_i$
+examples, and the total number of training examples is $n=\sum_i n_i$.
+The federated objective is to minimize
+\begin{equation}
+  F(w)=\sum_{i=1}^{N}\frac{n_i}{n}F_i(w),
+\end{equation}
+where $F_i$ is the average training loss of the model with parameters $w\in\mathbb{R}^d$ on $D_i$.
+
+At communication round $t$, the server broadcasts global parameters $w_t$
+to participating clients. Client $i$ performs local training and obtains
+$w_{t,i}$. Its local model delta is $\Delta_{t,i}=w_{t,i}-w_t$.
+With full communication and weighted averaging, the server applies an
+update of the form
+\begin{equation}
+  w_{t+1}=w_t+\sum_i \alpha_{t,i}\Delta_{t,i},
+\end{equation}
+where $\alpha_{t,i}=n_i/n$ is the participating client's sample-count weight.
+
+For a sparse compressor $C_k(\cdot)$, only $k$ selected coordinates, together
+with their indices, are transmitted. We focus on the total uplink cost
+$B_{\mathrm{up}}$ measured in actual encoded bytes. The similarity rule below needs the previous global
+delta at each client, which may add downlink cost; Section~\ref{sec:impl}
+describes how we avoid it. Our evaluation asks whether
+Adaptive achieves higher test accuracy at a comparable
+$B_{\mathrm{up}}$, while also reporting total communication.
+
+Let $g_{t-1}=w_t-w_{t-1}$ denote the previous global model delta.
+For $t>0$, define similarity
+\begin{equation}
+s_{t,i}=\frac{\langle\Delta_{t,i},g_{t-1}\rangle}
+{\|\Delta_{t,i}\|_2\,\|g_{t-1}\|_2}.
+\end{equation}
+A client is divergent when $s_{t,i}$ is low and aligned when it is high.
+The hypothesis to test is that giving divergent clients more coordinates
+helps preserve useful heterogeneity.
+
+\section{Proposed Method}
+
+\subsection{Client-drift-aware budget allocation}
+\label{sec:method}
+
+For each client in each round, we use the similarity $s_{t,i}$ from
+Eq.~(3), a cheap $O(d)$ vector operation compared with training a neural
+model. Adaptive sets a client's rate to $r_{\mathrm{low}}=0.10$ if
+$s_{t,i}\ge\tau$ and to $r_{\mathrm{high}}=0.30$ otherwise, with threshold
+$\tau=0.5$ fixed in advance.
+
+\subsection{\texorpdfstring{Top-$K$}{Top-K} transmission with error feedback}
+\label{sec:topk}
+
+Client $i$ maintains a residual $e_{t,i}$, initially zero. Given an
+assigned coordinate quota $k_{t,i}$ (with $k_{t,i}=\lceil r_{t,i}d\rceil$
+under rate-based rules), it forms $u_{t,i}=\Delta_{t,i}+e_{t,i}$,
+compresses it as $c_{t,i}=\operatorname{TopK}(u_{t,i},k_{t,i})$, then
+sets $e_{t+1,i}=u_{t,i}-c_{t,i}$.
+The sparse message contains coordinate indices and corresponding values;
+the server reconstructs each sparse update and aggregates them with
+Eq.~(2).
+
+\subsection{Implementation details and edge cases}
+\label{sec:impl}
+
+At the first round ($t=0$), no previous global delta exists, so Adaptive
+uses a default rate $r_{\mathrm{default}}=0.20$ ($k=21{,}174$ coordinates).
+If cosine similarity is undefined because a delta has negligible norm,
+Adaptive also falls back to $r_{\mathrm{default}}$.
+
+\paragraph{Byte accounting.} Every method uses the same dense broadcast of
+$w_t$, which costs $4d+13$ bytes per client: \texttt{float32} parameters
+plus a 13-byte message header, or $423{,}477$ bytes for $d=105{,}866$. Each
+sparse uplink costs $8k_{t,i}+13$ bytes: $k_{t,i}$ \texttt{int32} indices,
+$k_{t,i}$ \texttt{float32} values, and the header.
+
+\paragraph{Reference-update caching.} Because every client participates in
+every round, each client already receives both $w_{t-1}$ and $w_t$. It keeps
+the previous broadcast (one extra $d$-dimensional vector, 423\,KB) and
+computes $g_{t-1}=w_t-w_{t-1}$ locally, so similarity-based methods need no
+downlink beyond the model broadcast. In our runs, the server sent $g_{t-1}$
+explicitly. Clients can compute the same vector themselves, so we report
+communication as if it were cached; training is unchanged. The locally
+computed $g_{t-1}$ matches the server's up to \texttt{float32} rounding, with
+relative error below $10^{-6}$ on saved final-round checkpoints. This is
+too small to change any threshold or ranking decision. Under partial
+participation, a client that missed a round would need the reference update
+sent explicitly.
+
+\section{Experiments}
+
+We evaluate Adaptive and then isolate the effect of
+client-level budget allocation in a separate set of matched-uplink experiments.
+
+\subsection{Dataset, model, and training setup}
+
+We evaluate on Fashion-MNIST with a small CNN ($d=105{,}866$ trainable
+parameters) implemented in PyTorch. From the 60,000 official training
+examples, we hold out a 5,000-example validation subset for monitoring
+and hyperparameter checks and partition the remaining 55,000 examples
+across $N=5$ simulated clients under both
+approximately IID and label-skewed non-IID splits. The IID split
+assigns a random permutation of the 55,000 examples to clients in five
+equal parts. The non-IID split follows the pathological shard
+construction of FedAvg~\cite{fedavg}: examples are sorted by label and cut into 10 shards of 5,500 examples.
+After the validation hold-out, each class has exactly 5,500 examples, so
+every shard contains a single class. Each client receives two randomly chosen
+shards, so every client holds exactly two of the ten classes. The official
+10,000-example test split is used only for final evaluation after
+the last round.
+
+We run $T=10$ communication rounds, which pilot runs showed is enough for
+IID to converge and for non-IID drift to appear. Every round uses all
+clients, 1 local epoch,
+mini-batch size 64, and local SGD with learning rate $\eta=0.03$. Every
+configuration is repeated across five random seeds ($256, 512, 1024,
+2048, 4096$). A seed determines the validation hold-out, the client
+partition (in the non-IID case, which pair of classes each client holds),
+the model initialization, and the local mini-batch order, so differences across seeds come from both the data split and training
+randomness. Within a seed, all
+methods share the same partition, initialization, and local data order,
+which makes paired comparisons across methods meaningful. We run the main
+experiments on a Colab Tesla T4 GPU.
+
+\subsection{Baselines and fairness controls}
+
+We compare (1) Dense (FedAvg, all $d$ coordinates), (2)
+Fixed10 (fixed Top-$K$ with $r=0.10$, $k=10{,}587$), (3)
+Fixed30 (fixed Top-$K$ with $r=0.30$, $k=31{,}760$), (4)
+Matched (fixed Top-$K$ whose quota equals Adaptive's average
+per-round uplink in the same seed), and (5) Adaptive
+(Section~\ref{sec:method}). All compressed methods use the same error
+feedback (Section~\ref{sec:topk}). Matched is the key comparison: Adaptive
+sends between 10\% and 30\% of coordinates on average, so it spends a
+different amount than Fixed10 and Fixed30, while Matched spends the same.
+
+\subsection{Metrics and evaluation protocol}
+
+We report final test accuracy after round 10, validation accuracy per
+round and against cumulative uplink, and uplink, downlink, and total
+communication in encoded bytes. Because non-IID accuracy oscillates between
+rounds, Tables~\ref{tab:iid_results} and~\ref{tab:noniid_results} also
+report validation accuracy averaged over rounds 8--10, which is less
+sensitive to the stopping round. The allocation ablation did not save
+per-round histories, so it reports final test accuracy only. To compare
+two methods, we pair their results by seed and report the paired $t$-test
+and the exact Wilcoxon signed-rank test.
+
+\subsection{Results}
+Tables~\ref{tab:iid_results} and~\ref{tab:noniid_results} report the IID
+and non-IID results, Figure~\ref{fig:final_accuracy} summarizes final test
+accuracy, and Figure~\ref{fig:seed_accuracy} shows each seed separately.
+
+\begin{table}[!htb]
+\centering
+\small
+\caption{IID results over five seeds and 10 communication rounds. Test: accuracy after round 10. Val 8--10: validation accuracy averaged over rounds 8--10. Both are mean $\pm$ sample standard deviation across seeds (\%). Up, Down, Total: mean communication in decimal MB. Bold denotes our method.}
+\label{tab:iid_results}
+\setlength{\tabcolsep}{3pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lrrrrr}
+\toprule
+Method & Test (\%) & Val 8--10 (\%) & Up & Down & Total \\
+\midrule
+\textbf{Adaptive (ours)} & $\boldsymbol{86.218 \pm 0.084}$ & $\boldsymbol{86.56 \pm 0.48}$ & \textbf{4.66} & \textbf{21.17} & \textbf{25.83} \\
+Dense & $86.454 \pm 0.063$ & $86.82 \pm 0.53$ & 21.17 & 21.17 & 42.35 \\
+Fixed10 & $86.146 \pm 0.138$ & $86.48 \pm 0.54$ & 4.24 & 21.17 & 25.41 \\
+Fixed30 & $86.406 \pm 0.061$ & $86.72 \pm 0.49$ & 12.70 & 21.17 & 33.88 \\
+Matched & $86.204 \pm 0.033$ & $86.56 \pm 0.50$ & 4.66 & 21.17 & 25.83 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[!htb]
+\centering
+\small
+\caption{Non-IID results over five seeds and 10 communication rounds, in the same format as Table~\ref{tab:iid_results}.}
+\label{tab:noniid_results}
+\setlength{\tabcolsep}{3pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lrrrrr}
+\toprule
+Method & Test (\%) & Val 8--10 (\%) & Up & Down & Total \\
+\midrule
+\textbf{Adaptive (ours)} & $\boldsymbol{60.032 \pm 4.501}$ & $\boldsymbol{60.30 \pm 3.58}$ & \textbf{12.11} & \textbf{21.17} & \textbf{33.29} \\
+Dense & $67.024 \pm 4.252$ & $65.33 \pm 2.82$ & 21.17 & 21.17 & 42.35 \\
+Fixed10 & $58.976 \pm 3.801$ & $58.97 \pm 4.56$ & 4.24 & 21.17 & 25.41 \\
+Fixed30 & $59.436 \pm 3.484$ & $60.61 \pm 2.72$ & 12.70 & 21.17 & 33.88 \\
+Matched & $60.294 \pm 3.818$ & $60.71 \pm 3.05$ & 12.11 & 21.17 & 33.29 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\safeincludegraphics[width=\columnwidth]{Experiments_plots/accuracy_mean_std_v2.png}
+\caption{Final test accuracy after 10 rounds under IID and non-IID partitioning. Small circles represent individual seeds; diamonds and error bars represent the mean and sample standard deviation across five seeds. The panels use different vertical scales.}
+\label{fig:final_accuracy}
+\end{figure}
+
+Under IID partitioning, all five methods are within 0.31 points of each
+other. Adaptive is 0.236 percentage points below Dense and 0.014 points
+above Matched.
+
+Under non-IID partitioning, Adaptive is 6.992 percentage points below Dense
+and below it in every seed, but only 0.262 points below Matched. Adaptive
+therefore gives no gain over fixed Top-$K$ at the same uplink.
+
+\begin{figure}[!htb]
+\centering
+\safeincludegraphics[width=\columnwidth]{Experiments_plots/accuracy_per_seed_v2.png}
+\caption{Final test accuracy (\%) for every seed and method after 10 rounds. Each panel uses its own color scale.}
+\label{fig:seed_accuracy}
+\end{figure}
+
+Adaptive reduces uplink by about 78.0\% under IID and 42.8\% under
+non-IID compared with Dense, and Matched uses nearly the same uplink as
+Adaptive. With reference-update caching, every method has the same 21.17 MB
+downlink, so Adaptive's total communication is 39.0\% (IID) and 21.4\%
+(non-IID) lower than Dense's. Figure~\ref{fig:communication} separates
+uplink and downlink.
+
+\begin{figure}[!htb]
+\centering
+\safeincludegraphics[width=\columnwidth]{Experiments_plots/communication_breakdown_v2.png}
+\caption{Mean cumulative communication over 10 rounds. Solid bars indicate uplink and hatched segments indicate downlink; labels give total communication in decimal MB.}
+\label{fig:communication}
+\end{figure}
+
+Figures~\ref{fig:iidAccuracyPlots} and~\ref{fig:noniidAccuracyPlots} show
+validation accuracy after each round, against both the round number and
+cumulative uplink; a curve that reaches higher accuracy with less uplink
+is more communication-efficient. IID
+curves rise smoothly, while all compressed non-IID runs oscillate in late
+rounds, including a drop from round 9 to round 10; Dense keeps rising.
+Averaging validation accuracy over rounds 8--10 keeps Adaptive, Matched,
+and Fixed30 within 0.41 points of each other, so Adaptive is still no
+better than Matched. It narrows the Dense--Adaptive gap from 6.99 to 5.03
+points, so part of that gap comes from the round-10 dip.
+
+\begin{figure}[!htb]
+\centering
+\safeincludegraphics[width=\columnwidth]{Experiments_plots/iidAccuracyPlots_v2.png}
+\caption{IID validation accuracy versus communication round (top) and cumulative uplink communication (bottom) for the five methods, averaged over five seeds. Test accuracy is evaluated only after the final round.}
+\label{fig:iidAccuracyPlots}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering
+\safeincludegraphics[width=\columnwidth]{Experiments_plots/noniidAccuracyPlots_v2.png}
+\caption{Non-IID validation accuracy versus communication round (top) and cumulative uplink communication (bottom) for the five methods, averaged over five seeds. Test accuracy is evaluated only after the final round.}
+\label{fig:noniidAccuracyPlots}
+\end{figure}
+
+Because Adaptive and Matched send almost the same bytes, these results
+cannot show whether it matters which client gets the larger quota.
+Section~\ref{sec:allocation_ablation} tests this with each round's budget
+held fixed.
+
+\FloatBarrier
+\subsection{Allocation Ablation}
+\label{sec:allocation_ablation}
+
+We tested whether it matters which clients receive the larger quotas
+when each round's total budget $K_t$ is fixed. All runs use the setup and
+GPU of the main experiments, and we checked that every method in a
+comparison sends exactly the same uplink bytes in each round.
+
+We use two budgets. \emph{Adaptive's budget} reuses the per-round totals
+of Adaptive's runs in the main experiment. The \emph{preset 30\% budget} fixes
+$K_t=N\lceil 0.30d\rceil$ before training, the same total as every client
+sending 30\% of its $d$ coordinates. It does not depend on Adaptive, so it
+removes Adaptive's budget schedule and can run on new seeds.
+
+Adaptive gave different quotas in only 5 of 50 non-IID seed-rounds and
+none of the 50 IID seed-rounds, because clients almost always fell on the
+same side of $\tau=0.5$ (above under IID, below under non-IID). To test allocation even
+when Adaptive's quotas were identical, we define a ranking rule that
+changes only which client gets more. It starts from an even split
+$\bar{k}_t=\lfloor K_t/N\rfloor$. Let $i_{\max}=\arg\max_i s_{t,i}$ be the
+most aligned client in round $t$, and $i_{\min}=\arg\min_i s_{t,i}$ be the
+most divergent client. Aligned reassigns
+\begin{equation}
+  \begin{gathered}
+  k_{t,i_{\max}} \leftarrow \bar{k}_t + \Delta k_t, \qquad
+  k_{t,i_{\min}} \leftarrow \bar{k}_t - \Delta k_t,\\
+  \Delta k_t=\lfloor \bar{k}_t/4\rfloor,
+  \end{gathered}
+  \label{eq:rank}
+\end{equation}
+while Divergent swaps the roles of $i_{\max}$ and $i_{\min}$. The favored
+client sends $1.25\bar{k}_t$ and the other $0.75\bar{k}_t$. Both rules keep
+the sum $K_t$, differ only in direction, and fall back to an even split
+when $g_{t-1}$ is unavailable (as in round one) or a similarity is
+undefined.
+
+We compare four ways to split the same budget:
+\begin{itemize}[nosep]
+  \item Uniform gives every client the even share $\bar{k}_t$. Unlike
+  Matched, which uses one fixed quota in every round, Uniform splits each
+  round's budget.
+  \item Reverse Adaptive gives Adaptive's larger quotas to the most
+  aligned clients instead. It differs from Adaptive only in rounds where
+  Adaptive's quotas differ, and exists only under Adaptive's budget.
+  \item Divergent applies Eq.~(\ref{eq:rank}) toward the most divergent
+  client (Adaptive's direction). Unlike Adaptive's threshold, it changes
+  quotas in every round with a reference update.
+  \item Aligned applies Eq.~(\ref{eq:rank}) toward the most aligned
+  client (Reverse Adaptive's direction).
+\end{itemize}
+We test three settings: Adaptive's budget under IID and non-IID data with
+5 seeds, and the preset 30\% budget under non-IID data with 15 seeds.
+
+\paragraph{Adaptive's budget, IID, 5 seeds.}
+This setting tests whether allocation matters without drift. Because Adaptive
+gave every IID client the same quota, Adaptive and Reverse Adaptive
+coincide with Uniform, so we compare only Uniform, Divergent,
+and Aligned. The ranking rule still changed quotas in all nine rounds
+with a reference update, yet the three means are within 0.032 percentage
+points (Table~\ref{tab:allocation_ablation}), and Aligned beats Uniform in only 1 of 5 seeds
+(Table~\ref{tab:paired}). Without drift, allocation thus has little effect.
+
+\begin{table}[!htb]
+\centering
+\small
+\caption{Allocation ablation (five seeds unless noted). Final test accuracy is
+mean $\pm$ sample standard deviation (\%). All methods within a block send
+the same bytes. Each block header gives the uplink per run, averaged over
+seeds, in decimal MB; total communication adds the same 21.174 MB
+downlink for every method. Bold: highest accuracy in each block.}
+\label{tab:allocation_ablation}
+\begin{tabular*}{\columnwidth}{@{}l@{\extracolsep{\fill}}r@{}}
+\toprule
+Method & Test accuracy (\%) \\
+\midrule
+\textit{IID, Adaptive's budget} & \textit{uplink 4.66 MB} \\
+Uniform & $86.204 \pm 0.096$ \\
+Divergent & $\boldsymbol{86.208 \pm 0.095}$ \\
+Aligned & $86.176 \pm 0.070$ \\
+\midrule
+\textit{Non-IID, Adaptive's budget} & \textit{uplink 12.11 MB} \\
+Adaptive & $60.032 \pm 4.501$ \\
+Reverse Adaptive & $61.598 \pm 3.958$ \\
+Uniform & $60.966 \pm 3.736$ \\
+Divergent & $58.136 \pm 5.443$ \\
+Aligned & $\boldsymbol{63.906 \pm 4.011}$ \\
+\midrule
+\textit{Non-IID, preset 30\% budget, 15 seeds} & \textit{uplink 12.71 MB} \\
+Uniform & $62.871 \pm 4.090$ \\
+Divergent & $59.951 \pm 4.177$ \\
+Aligned & $\boldsymbol{64.051 \pm 3.511}$ \\
+Reweight-aligned & $62.502 \pm 6.730$ \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\paragraph{Adaptive's budget, non-IID, 5 seeds.}
+This setting tests whether allocation matters with drift, at Adaptive's
+own bytes. Simply reversing Adaptive's quotas raises accuracy
+from 60.032\% to 61.598\%, but it can change allocation only in rounds where
+Adaptive's quotas differ. The gain wins 3 of 5 seeds (one tie), comes almost
+entirely from seed 2048 ($+7.33$ points), and is not significant
+($p_t=0.339$; Table~\ref{tab:paired}). In seeds 256 and 512 the two
+methods assign identical quotas, so their differences there ($+0.40$ and
+$-0.13$) reflect run-to-run variation between separate runs. In Table~\ref{tab:allocation_ablation} and
+Figure~\ref{fig:allocation_accuracy}, Aligned reaches
+63.906\%, 2.940 percentage points above Uniform, and beats Uniform in
+all five seeds, but the gains are uneven: seed 4096
+contributes $+9.01$ points over Uniform, while seeds 1024 and 2048
+contribute only $+0.14$ and $+0.22$. Divergent reaches
+58.136\%, below Uniform in every seed (Table~\ref{tab:paired}).
+
+\begin{figure*}[t]
+\centering
+\safeincludegraphics[width=\textwidth]{Experiments_plots/allocation_accuracy_v2.png}
+\caption{Final test accuracy at matched per-round uplink budgets.
+Circles show individual seeds. Diamonds and error bars show the mean
+and sample standard deviation across seeds: five seeds in the first
+two panels, and 15 seeds in the rightmost panel,
+which adds the Reweight-aligned control. The IID
+panel uses a different vertical scale.}
+\label{fig:allocation_accuracy}
+\end{figure*}
+
+\begin{table}[!htb]
+\centering
+\small
+\caption{Paired tests: differences in final test accuracy (percentage
+points), over five seeds at Adaptive's budget and 15 seeds at the preset
+30\% budget. $p_t$: paired $t$-test; $p_W$: exact two-sided Wilcoxon
+signed-rank test. With five seeds the smallest attainable $p_W$ is
+0.0625, so no five-seed comparison can reach $p_W<0.05$. Bold: $p<0.01$ on both tests.
+$^{a}$Adaptive is the main-experiment run (Table~\ref{tab:noniid_results});
+one tied seed is dropped from $p_W$.}
+\label{tab:paired}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lrcrr}
+\toprule
+Comparison & Mean & Wins & $p_t$ & $p_W$ \\
+\midrule
+\multicolumn{5}{l}{\textit{IID, Adaptive's budget}} \\
+Divergent $-$ Uniform & $+0.004$ & 3/5 & 0.910 & 1.000 \\
+Aligned $-$ Uniform & $-0.028$ & 1/5 & 0.231 & 0.188 \\
+Aligned $-$ Divergent & $-0.032$ & 1/5 & 0.235 & 0.313 \\
+\midrule
+\multicolumn{5}{l}{\textit{Non-IID, Adaptive's budget}} \\
+Divergent $-$ Uniform & $-2.830$ & 0/5 & 0.037 & 0.063 \\
+Aligned $-$ Uniform & $+2.940$ & 5/5 & 0.150 & 0.063 \\
+Aligned $-$ Divergent & $+5.770$ & 5/5 & 0.043 & 0.063 \\
+Reverse Adaptive $-$ Adaptive$^{a}$ & $+1.566$ & 3/5 & 0.339 & 0.250 \\
+\midrule
+\multicolumn{5}{l}{\textit{Non-IID, preset 30\% budget, 15 seeds}} \\
+\textbf{Divergent $-$ Uniform} & $\mathbf{-2.920}$ & \textbf{2/15} & \textbf{0.003} & \textbf{0.002} \\
+Aligned $-$ Uniform & $+1.181$ & 10/15 & 0.100 & 0.121 \\
+\textbf{Aligned $-$ Divergent} & $\mathbf{+4.101}$ & \textbf{12/15} & \textbf{0.002} & \textbf{0.003} \\
+Reweight-aligned $-$ Uniform & $-0.369$ & 8/15 & 0.802 & 0.934 \\
+Aligned $-$ Reweight-aligned & $+1.549$ & 8/15 & 0.247 & 0.359 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\paragraph{Preset 30\% budget, non-IID, 15 seeds.}
+Adaptive and Reverse Adaptive do not apply here, because Adaptive sets
+its own per-round total. We used 15 seeds: the five from the main experiments plus
+ten new seeds (1, 2, 4, 8, 16, 32, 64, 128, 1536, 3072) chosen before
+seeing any results. We also added an aggregation-weight control
+(\emph{Reweight-aligned}): quotas stay uniform, but a quarter of the mean
+aggregation weight moves from the most divergent to the most aligned client,
+mirroring the quota transfer. If the ranking gain came only from
+down-weighting divergent clients, this control would match Aligned.
+Over 15 seeds (Tables~\ref{tab:allocation_ablation}
+and~\ref{tab:paired}), Divergent falls 2.920 points below Uniform (2/15
+wins), and Aligned beats
+Divergent by 4.101 points; both are significant. Aligned's gain over
+Uniform is only 1.181 points (10/15 wins) and not significant.
+Reweight-aligned has no mean effect and raises the
+cross-seed standard deviation from 4.09 to 6.73, with per-seed effects
+from $-13.98$ to $+9.83$ points. Shifting aggregation weight toward aligned
+clients is therefore not a substitute for shifting coordinates, although
+the difference between the two ($+1.549$, $p_t=0.247$) is not significant.
+
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{Why Adaptive does not beat Matched.}
+Adaptive saves upload bandwidth with a small accuracy loss on IID data,
+but the fixed-rate methods also perform well, and Matched reaches almost
+the same accuracy at the same uplink in both settings. On non-IID data,
+the results do not support our expectation that Adaptive would preserve
+accuracy better. The allocation ablation suggests two reasons. First, the
+fixed threshold rarely separates clients: Adaptive gave all clients the
+same quota in almost every round. Second, when it does separate them, it
+gives the larger quota to divergent clients, and Divergent, which does the
+same, falls below Uniform, while flipping Adaptive's own quotas toward
+aligned clients (Reverse Adaptive) raises mean accuracy instead, although
+this gain rests mostly on one seed and is not significant.
+A different update direction therefore does not
+mean more useful information. Matched also has a practical drawback: its
+fixed rate was calculated after running Adaptive, so it would need to be
+estimated before use.
+
+\paragraph{Which clients should get more budget.}
+Allocation direction matters in this non-IID setting. Taking Uniform as
+the baseline, giving the larger quota to divergent clients hurts, while
+giving it to aligned clients helps little: over 15 seeds, Divergent falls
+significantly below Uniform, but Aligned's gain over Uniform is small and
+not significant. The main lesson is therefore to avoid favoring divergent
+clients, rather than to favor aligned ones. One possible explanation is that giving more coordinates to
+updates aligned with the recent global direction helps preserve progress,
+while larger quotas for divergent updates can amplify client-specific
+directions. Cosine similarity measures directional agreement, and the
+experiment does not establish why an individual update helps. Because the
+preset-budget comparison needs no prior Adaptive run, this finding does
+not depend on Adaptive's budget schedule.
+
+\paragraph{Communication cost in deployment.}
+Our runs sent the previous global update to every client as a separate
+dense broadcast, which would raise Adaptive's total to 44.89 MB (IID) and
+52.34 MB (non-IID), above Dense's 42.35 MB. With the caching protocol of
+Section~\ref{sec:impl}, this message is unnecessary, so the
+similarity-based methods cost exactly as much total communication as
+fixed-rate compression at the same uplink. This saving depends on full
+participation. Ranking also needs every client's score before quotas are
+assigned. Our simulator has all scores at once, but a deployed system
+would need an extra exchange each round: clients send their scores, and
+the server returns their quotas. This adds a few bytes per client, which
+our totals do not include, and one extra round trip.
+
+\paragraph{Limitations.}
+All experiments use one dataset (Fashion-MNIST), one small CNN, five
+clients with full participation, one label-skewed partition scheme, and
+10 communication rounds. Adaptive uses a single threshold $\tau=0.5$, and
+the ranking rule moves a fixed quarter of the even share between two
+clients. Only the preset 30\% non-IID setting uses 15 seeds; the
+results at Adaptive's budget rest on five seeds and are suggestive
+rather than conclusive.
+
+\section{Conclusion}
+
+On Fashion-MNIST, Adaptive reduces uplink traffic by about 78\% (IID) and
+43\% (non-IID) compared with Dense, but it does not improve on
+budget-matched fixed Top-$K$. Our allocation ablation suggests why: the
+fixed threshold rarely differentiates clients, and when it does, it gives
+larger quotas to divergent updates. Which clients receive larger quotas
+matters under label skew. Over 15 seeds at a preset 30\% non-IID budget,
+Divergent is 2.920 percentage points worse than Uniform ($p_t=0.003$),
+while Aligned's gain over Uniform is 1.181 points and not significant. Moving aggregation weight
+instead of quotas gives no gain, and under IID the methods are
+indistinguishable. Because clients can cache the previous model, ranking
+needs no extra downlink under full participation. The practical lesson is
+to avoid giving larger budgets to divergent updates; whether favoring
+aligned clients helps needs larger studies. Concrete next steps are to
+generalize pairwise quota transfers to continuous proportional allocation
+across all clients, test other thresholds and heterogeneity regimes (such
+as Dirichlet partitions and larger models), and evaluate total
+communication under partial participation, including score and quota
+coordination.
+
+\section{Contributions}
+
+[TO COMPLETE: Add each team member's name and concrete
+contributions to the idea, implementation, presentation, and report
+writing. The course instructions expect every member to contribute to
+all four areas; do not assign unperformed work.]
+
+\begin{thebibliography}{12}
+\bibitem{fedavg} B. McMahan, E. Moore, D. Ramage, S. Hampson, and B. Ag\"uera y Arcas.
+``Communication-Efficient Learning of Deep Networks from Decentralized Data.''
+\emph{AISTATS}, 2017. \url{https://proceedings.mlr.press/v54/mcmahan17a.html}
+
+\bibitem{fedprox} T. Li, A. K. Sahu, M. Zaheer, M. Sanjabi, A. Talwalkar, and V. Smith.
+``Federated Optimization in Heterogeneous Networks.''
+\emph{MLSys}, 2020. \url{https://proceedings.mlsys.org/paper_files/paper/2020/hash/1f5fe83998a09396ebe6477d9475ba0c-Abstract.html}
+
+\bibitem{scaffold} S. P. Karimireddy, S. Kale, M. Mohri, S. Reddi, S. U. Stich, and A. T. Suresh.
+``SCAFFOLD: Stochastic Controlled Averaging for Federated Learning.''
+\emph{ICML}, 2020. \url{https://proceedings.mlr.press/v119/karimireddy20a.html}
+
+\bibitem{dgc} Y. Lin, S. Han, H. Mao, Y. Wang, and W. J. Dally.
+``Deep Gradient Compression: Reducing the Communication Bandwidth for Distributed Training.''
+\emph{ICLR}, 2018. \url{https://arxiv.org/abs/1712.01887}
+
+\bibitem{nonIID} F. Sattler, S. Wiedemann, K.-R. M\"uller, and W. Samek.
+``Robust and Communication-Efficient Federated Learning from Non-IID Data.''
+\emph{IEEE Transactions on Neural Networks and Learning Systems}, 2020.
+\url{https://arxiv.org/abs/1903.02891}
+
+\bibitem{stich2018sparsified} S. U. Stich, J.-B. Cordonnier, and M. Jaggi.
+``Sparsified SGD with Memory.''
+\emph{NeurIPS}, 2018. \url{https://proceedings.neurips.cc/paper/2018/hash/b440509a0106086a67bc2ea9df0a1dab-Abstract.html}
+
+\bibitem{han2020adaptive} P. Han, S. Wang, and K. K. Leung.
+``Adaptive Gradient Sparsification for Efficient Federated Learning: An Online Learning Approach.''
+\emph{ICDCS}, 2020. \url{https://arxiv.org/abs/2001.04756}
+
+\bibitem{honig2022dadaquant} R. H\"onig, Y. Zhao, and R. Mullins.
+``DAdaQuant: Doubly-adaptive Quantization for Communication-efficient Federated Learning.''
+\emph{ICML}, 2022. \url{https://proceedings.mlr.press/v162/honig22a.html}
+
+\bibitem{sun2026dccf} X. Sun, C. Wu, X. Kong, G. Zhang, R. Du, and W. Sun.
+``DCCF: Dynamic Co-optimizing Client Selection and Gradient Compression for Efficient-Robust FL under Non-IID Data.''
+\emph{Expert Systems with Applications}, 322:132239, 2026. \url{https://doi.org/10.1016/j.eswa.2026.132239}
+
+\bibitem{wang2019cmfl} L. Wang, W. Wang, and B. Li.
+``CMFL: Mitigating Communication Overhead for Federated Learning.''
+\emph{ICDCS}, 2019. \url{https://home.cse.ust.hk/~weiwa/papers/cmfl-icdcs19.pdf}
+
+\bibitem{ozfatura2021tcs} E. Ozfatura, K. Ozfatura, and D. G\"und\"uz.
+``Time-Correlated Sparsification for Communication-Efficient Federated Learning.''
+arXiv:2101.08837, 2021. \url{https://arxiv.org/abs/2101.08837}
+
+\bibitem{ef} S. P. Karimireddy, Q. Rebjock, S. U. Stich, and M. Jaggi.
+``Error Feedback Fixes SignSGD and Other Gradient Compression Schemes.''
+\emph{ICML}, 2019. \url{https://proceedings.mlr.press/v97/karimireddy19a.html}
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,308 @@
+\documentclass[10pt,letterpaper]{article}
+
+% --- Standard Packages (100% Overleaf pdfLaTeX Compatible) ---
+\usepackage[margin=0.78in,headheight=20pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{colortbl}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage[breakable,skins]{tcolorbox}
+\usepackage{hyperref}
+
+% --- UCLA Palette Matching slides.tex ---
+\definecolor{UCLALogoBlue}{HTML}{007CC2}
+\definecolor{UCLADeepBlue}{HTML}{005587}
+\definecolor{UCLALogoGold}{HTML}{FDB913}
+\definecolor{UCLADarkGold}{HTML}{B47B00}
+\definecolor{SlateText}{HTML}{1E293B}
+\definecolor{MutedGray}{HTML}{64748B}
+\definecolor{SoftBlue}{HTML}{EAF5FC}
+\definecolor{SoftGold}{HTML}{FEF9E7}
+\definecolor{SoftPanel}{HTML}{F8FAFC}
+\definecolor{RuleGray}{HTML}{CBD5E1}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=UCLADeepBlue,
+  urlcolor=UCLALogoBlue
+}
+
+% --- Typography & Spacing ---
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\color{SlateText}
+
+\titleformat{\section}{\large\bfseries\sffamily\color{UCLADeepBlue}}{\thesection.}{0.6em}{}[\vspace{2pt}\noindent{\color{UCLALogoGold}\rule{1.6cm}{1.8pt}}{\color{UCLALogoBlue!35!white}\rule{\dimexpr\textwidth-1.6cm\relax}{0.8pt}}]
+
+% --- Header & Footer ---
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\footnotesize\sffamily\color{UCLADeepBlue}\textbf{UCLA} \color{MutedGray}\textbar{} CS 260D Presentation Transcript}
+\rhead{\footnotesize\sffamily\color{MutedGray}Total Time: 10:00 (600s)}
+\cfoot{\footnotesize\sffamily\color{MutedGray}Page \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{RuleGray}\leaders\hrule height \headrulewidth\hfill}}
+
+% --- Reusable Slide Transcript Card ---
+\newtcolorbox{slidebox}[3]{%
+  breakable,
+  colback=SoftPanel,
+  colframe=UCLALogoBlue,
+  colbacktitle=UCLADeepBlue,
+  coltitle=white,
+  fonttitle=\bfseries\sffamily\small,
+  boxrule=0.7pt,
+  arc=3pt,
+  left=8pt, right=8pt, top=6pt, bottom=6pt,
+  toptitle=4pt, bottomtitle=4pt,
+  title={Slide #1: #2 \hfill {\color{UCLALogoGold}#3}}
+}
+
+\newtcolorbox{qabox}[1]{%
+  breakable,
+  colback=SoftGold!65!white,
+  colframe=UCLALogoGold,
+  colbacktitle=SoftGold,
+  coltitle=UCLADeepBlue,
+  fonttitle=\bfseries\sffamily\small,
+  boxrule=0.7pt,
+  arc=3pt,
+  left=8pt, right=8pt, top=5pt, bottom=5pt,
+  title={#1}
+}
+
+\newcommand{\cue}[1]{%
+  {\footnotesize\sffamily\color{UCLADarkGold}\textbf{Visual \& Pacing Cue:} #1}\par\vspace{3pt}%
+}
+
+\newcommand{\handover}[1]{%
+  \vspace{3pt}{\footnotesize\sffamily\color{UCLADeepBlue}\textbf{Transition / Handover:} \emph{``#1''}}%
+}
+
+\begin{document}
+
+% =========================================================================
+% DOCUMENT HEADER BANNER
+% =========================================================================
+\begin{tcolorbox}[
+  colback=UCLALogoBlue,
+  colframe=UCLADeepBlue,
+  boxrule=0pt,
+  arc=4pt,
+  left=12pt, right=12pt, top=10pt, bottom=10pt
+]
+  {\color{UCLALogoGold}\footnotesize\sffamily\bfseries UCLA $\cdot$ DEPARTMENT OF COMPUTER SCIENCE $\cdot$ CS 260D}\\[4pt]
+  {\color{white}\Large\sffamily\bfseries Speaker Transcript \& 10-Minute Timing Guide}\\[3pt]
+  {\color{SoftBlue}\small Client-Drift-Aware Adaptive Sparsification for Communication-Efficient Federated Learning}\\[6pt]
+  {\color{white}\scriptsize\sffamily Calibrated at $\approx$135 words/min ($\approx$1,340 spoken words across 12 main slides) $\cdot$ Includes Backup Slides A \& B + TA Q\&A Defense}
+\end{tcolorbox}
+
+% =========================================================================
+% SECTION 1: MASTER TIMING & PACING TABLE
+% =========================================================================
+\section{Master Pacing \& Team Allocation Table}
+
+Each team member in CS 260D receives an independent grade (including 15 points for the 15-minute TA Q\&A), so every presenter should be prepared to explain all sections, not only their assigned slides.
+
+\vspace{4pt}
+\centering
+\renewcommand{\arraystretch}{1.18}
+\setlength{\tabcolsep}{4.5pt}
+\footnotesize
+\begin{tabular}{@{}clccccc@{}}
+\toprule
+\textbf{Slide} & \textbf{Slide Title (\texttt{slides.tex})} & \textbf{Duration} & \textbf{Timestamp} & \textbf{Words} & \textbf{4-Person} & \textbf{5-Person} \\
+\midrule
+1  & Title Slide (UCLA Cover) & 0:30 & 0:00--0:30 & $\sim$65  & Member A & Member A \\
+2  & Motivation \& Research Question & 0:50 & 0:30--1:20 & $\sim$110 & Member A & Member A \\
+3  & Related Work: Two Opposite Signals & 0:50 & 1:20--2:10 & $\sim$115 & Member A & Member A \\
+\rowcolor{SoftBlue}
+4  & Problem Formulation \& Cosine Alignment & 0:55 & 2:10--3:05 & $\sim$120 & Member B & Member B \\
+\rowcolor{SoftBlue}
+5  & Method: Threshold, EF \& Ranking & 1:05 & 3:05--4:10 & $\sim$145 & Member B & Member B \\
+6  & Experimental Setup \& Fairness Controls & 0:45 & 4:10--4:55 & $\sim$105 & Member B & Member C \\
+7  & Main Results: Threshold Rule vs.\ Baselines & 0:55 & 4:55--5:50 & $\sim$125 & Member C & Member C \\
+8  & Comm.\ Breakdown \& Validation Curves & 0:50 & 5:50--6:40 & $\sim$110 & Member C & Member C \\
+\rowcolor{SoftGold}
+9  & Root-Cause Diagnosis: Why Adaptive Stalled & 0:45 & 6:40--7:25 & $\sim$105 & Member C & Member D \\
+\rowcolor{SoftGold}
+10 & Matched-Uplink Allocation Ablation & 1:05 & 7:25--8:30 & $\sim$145 & Member D & Member D \\
+11 & Critical Analysis: Trade-offs \& Limitations & 0:50 & 8:30--9:20 & $\sim$115 & Member D & Member E \\
+12 & Key Takeaways \& Future Directions & 0:40 & 9:20--10:00 & $\sim$90  & Member D & Member E \\
+\midrule
+\textbf{Total} & \textbf{12 Main Slides (+ 2 Q\&A Backup Slides)} & \textbf{10:00} & \textbf{0:00--10:00} & \textbf{$\sim$1,350} & \textbf{4 Speakers} & \textbf{5 Speakers} \\
+\bottomrule
+\end{tabular}
+\raggedright
+
+% =========================================================================
+% SECTION 2: SLIDE-BY-SLIDE VERBATIM TRANSCRIPT
+% =========================================================================
+\section{Slide-by-Slide Verbatim Speaker Transcript}
+
+% --- SLIDE 1 ---
+\begin{slidebox}{1}{Title Slide (UCLA Cover)}{0:00--0:30 \textbar{} 30 sec}
+\cue{Maintain eye contact and keep the opening brisk. Do not read every footer tag verbatim; immediately hook the audience with the core question.}
+
+``Hello everyone. Today our team presents our CS 260D project on client-drift-aware adaptive sparsification for communication-efficient federated learning. Our central question is straightforward: when clients share a fixed Top-$K$ uplink budget, can cosine alignment with the previous global update tell us how to divide that budget? I am [Name], and together with [Teammates], we will walk you through our original hypothesis, a surprising negative initial result, and the matched-budget ablation that revealed what actually works.''
+\end{slidebox}
+
+% --- SLIDE 2 ---
+\begin{slidebox}{2}{Motivation \& Research Question}{0:30--1:20 \textbar{} 50 sec}
+\cue{Walk left column first (bottleneck in FedAvg and fixed Top-$K$), then gesture to the two right-hand boxes (Initial Hypothesis and Core Research Question).}
+
+``In Federated Averaging, repeatedly exchanging full model updates across clients creates a major communication bottleneck. Top-$K$ sparsification reduces uplink traffic by sending only the $K$ largest-magnitude coordinates, yet standard Top-$K$ applies the exact same sparsity rate to every client, completely ignoring data heterogeneity.
+
+Under non-IID label skew, clients drift in different directions, so not all updates contribute equally. Initially, we hypothesized that an update disagreeing with the recent global direction might carry distinct local information and therefore deserve a larger Top-$K$ budget. Of course, disagreement can also come from noisy client drift. That leads to our core research question: holding actual encoded uplink bytes fixed, does client-dependent budget allocation beat uniform Top-$K$---and which allocation direction actually works better?''
+\end{slidebox}
+
+% --- SLIDE 3 ---
+\begin{slidebox}{3}{Related Work: Two Opposite Signals in the Literature}{1:20--2:10 \textbar{} 50 sec}
+\cue{Emphasize the two highlighted rows (Gold vs.\ Blue) showing the direct contradiction between DCCF and CMFL/TCS.}
+
+``Our study sits at the intersection of client drift and communication compression. Methods like SCAFFOLD correct drift using extra control-variate states every round, whereas we use drift purely as a lightweight signal to decide upload budgets. On the compression side, DGC, Sparse Ternary Compression, and error-feedback theory establish Top-$K$ with local residual memory, which we keep identical across all compressed baselines.
+
+Most notably, prior adaptive methods actually disagree on direction. DCCF compresses low-discrepancy clients more heavily---favoring divergent updates---but it changes client selection and compression simultaneously, making it hard to isolate what drives its gains. Conversely, CMFL and Time-Correlated Sparsification treat agreement with the global update as a sign of usefulness. Our work keeps participation fixed and compares both directions head-to-head at matched uplink bytes.''
+
+\handover{Now [Member B] will formalize our alignment signal and budget-allocation rules.}
+\end{slidebox}
+
+% --- SLIDE 4 ---
+\begin{slidebox}{4}{Problem Formulation \& Cosine Alignment Signal}{2:10--3:05 \textbar{} 55 sec}
+\cue{Point clearly to $\Delta_{t,i}$, $g_{t-1}$, and the cosine formula $s_{t,i}$. Stress the bottom-right gold box on honest byte accounting.}
+
+``Let's formalize the problem. We minimize the standard sample-weighted federated objective across $N$ clients with parameters $w$ in $\mathbb{R}^d$. In round $t$, client $i$ trains locally from $w_t$ to $w_{t,i}$, producing a local model delta $\Delta_{t,i} = w_{t,i} - w_t$. We denote the previous round's global update by $g_{t-1} = w_t - w_{t-1}$, and the server aggregates reconstructed sparse updates using sample-count weights $\alpha_{t,i} = n_i / n$.
+
+To score directional alignment cheaply---just an $O(d)$ inner product compared to local neural training---we compute the cosine similarity $s_{t,i}$ between $\Delta_{t,i}$ and $g_{t-1}$. High similarity indicates alignment with recent global progress, while low or negative values signal strong client drift; at round zero or near-zero norms, we fall back to a default quota. Crucially, we evaluate actual encoded uplink bytes $B_{\text{up}}$---counting values, indices, and headers---and explicitly account for the downlink bytes needed to broadcast $g_{t-1}$.''
+\end{slidebox}
+
+% --- SLIDE 5 ---
+\begin{slidebox}{5}{Method: Threshold Rule, Error Feedback \& Ranking Allocation}{3:05--4:10 \textbar{} 65 sec}
+\cue{This is a key methodology slide (20 rubric points). Cover the left column (Original Threshold Rule + Shared Error Feedback) in ~30s, then spend ~35s on the right column (Matched-Budget Ranking Rule).}
+
+``We evaluate two allocation policies built on the exact same Top-$K$ plus error-feedback pipeline.
+
+On the left, our original two-level threshold rule sets $\tau = 0.5$. If a client's cosine similarity is at least $0.5$, it uses a low rate of 10\%; otherwise, it receives a high rate of 30\%, defaulting to 20\% in round one or when norms vanish. All compressed methods share identical client-side error feedback: each client adds its local residual $e_{t,i}$ to $\Delta_{t,i}$ before Top-$K$, and stores discarded coordinates in $e_{t+1,i}$ for future rounds.
+
+On the right, because a fixed threshold can collapse when all clients land on the same side of $\tau$, we introduce a matched-budget ranking rule for our ablation. Given a fixed round budget $K_t$, we start from an even split $\bar{k}_t$, identify the highest- and lowest-similarity clients $i_{\max}$ and $i_{\min}$, and transfer one quarter of $\bar{k}_t$ between them. High-similarity priority gives $+\Delta k_t$ to $i_{\max}$ and $-\Delta k_t$ to $i_{\min}$, while low-similarity priority swaps them---preserving exact per-round uplink bytes.''
+
+\handover{[If 5 speakers] Next, [Member C] will walk through our experimental setup and main results.}
+\end{slidebox}
+
+% --- SLIDE 6 ---
+\begin{slidebox}{6}{Experimental Setup \& Fairness Controls}{4:10--4:55 \textbar{} 45 sec}
+\cue{Keep a crisp, confident pace. Highlight the Matched baseline and the exact binary wire formulas ($4d+13$ and $8k_{t,i}+13$ bytes).}
+
+``We evaluate on Fashion-MNIST using a compact PyTorch CNN with 105,866 trainable parameters. From the 60,000 training images, we hold out 5,000 for validation and partition 55,000 across 5 clients under both IID and label-skewed non-IID splits, keeping the official 10,000-image test set strictly for final evaluation.
+
+Every run executes 10 communication rounds with full participation, one local epoch of SGD at learning rate 0.03, and batch size 64, repeated across five random seeds. We compare Dense FedAvg, Fixed 10\%, Fixed 30\%, Adaptive, and a crucial Matched baseline whose constant quota matches Adaptive's average uplink per seed. All compressed methods share identical initialization, partitions, local steps, and error feedback. On the wire, each dense broadcast costs $4d + 13$ bytes, or about 423 kilobytes per client, and each sparse uplink costs $8k_{t,i} + 13$ bytes for 32-bit indices, 32-bit values, and a 13-byte header.''
+
+\handover{[If 4 speakers] Now [Member C] will present our main results and diagnosis.}
+\end{slidebox}
+
+% --- SLIDE 7 ---
+\begin{slidebox}{7}{Main Results: Original Threshold Rule vs.\ Baselines}{4:55--5:50 \textbar{} 55 sec}
+\cue{Point to the left panel (IID) first, then move to the right panel (Non-IID) and the summary table. Be candid and direct about the negative initial finding.}
+
+``Here are our final test accuracy results over five seeds. On the left, under IID partitioning, Adaptive reaches 86.22\%, only 0.236 percentage points below Dense while cutting uplink traffic by 78\%. However, Fixed 10\% and Matched perform nearly identically---Adaptive is only 0.014 points ahead of Matched.
+
+On the right, under label-skewed non-IID partitioning, the gap is much clearer. Dense achieves 67.02\%, whereas Adaptive drops to 60.03\%---nearly 7 percentage points below Dense, trailing Dense on all five seeds. More importantly, Adaptive actually finishes 0.262 percentage points below the budget-matched fixed baseline at 60.29\%. In short, our original threshold rule fails to beat budget-matched fixed Top-$K$ and does not support our initial hypothesis.''
+\end{slidebox}
+
+% --- SLIDE 8 ---
+\begin{slidebox}{8}{Communication Cost \& Non-IID Validation Dynamics}{5:50--6:40 \textbar{} 50 sec}
+\cue{Reference Figure 2 (left) for the hatched downlink bar, then Figure 5 (right) for the late-round drop from round 9 to round 10.}
+
+``Looking beyond final test accuracy highlights two key system and optimization issues.
+
+First, on the left in Figure 2, although Adaptive cuts uplink traffic by 78\% on IID and 42.8\% on non-IID, our uncached implementation explicitly broadcasts the previous global update $g_{t-1}$ to every client. That doubles downlink traffic from 21.17 to 40.23 megabytes, pushing Adaptive's total non-IID communication to 52.34 megabytes---higher than Dense's 42.35 megabytes.
+
+Second, on the right in Figure 5, the non-IID validation curves show that while Dense improves steadily across all 10 rounds, every compressed method suffers late-round oscillations, including a clear drop from round 9 to round 10.''
+
+\handover{[If 5 speakers] Next, [Member D] will diagnose why Adaptive stalled and show our matched-uplink ablation.}
+\end{slidebox}
+
+% --- SLIDE 9 ---
+\begin{slidebox}{9}{Root-Cause Diagnosis: Why Did Threshold Adaptive Stall?}{6:40--7:25 \textbar{} 45 sec}
+\cue{Pivot point of the talk! Slow slightly on the two diagnostic numbers: ``0 out of 50'' and ``5 out of 50'', plus the jump from 59.83\% to 61.60\%.}
+
+``Rather than stopping at a negative result, we inspected the per-round client logs and found two root causes.
+
+First, threshold saturation: our fixed threshold $\tau = 0.5$ almost never separated clients within a round. On IID, clients received different quotas in zero out of 50 seed-rounds because every similarity stayed above 0.5. On non-IID, differentiation occurred in only 5 out of 50 seed-rounds, since most similarities fell below 0.5 and even turned negative, down to minus 0.063 in seed 4096. Adaptive essentially collapsed into a uniform policy.
+
+Second, in those 5 rounds where quotas did differ, simply reversing which clients received the larger quota already lifted CPU-replayed non-IID accuracy from 59.83\% to 61.60\%. That motivated a direct, byte-matched ranking ablation.''
+
+\handover{[If 4 speakers] Now [Member D] will present our ablation findings and critical takeaways.}
+\end{slidebox}
+
+% --- SLIDE 10 ---
+\begin{slidebox}{10}{Matched-Uplink Allocation Ablation: Direction Matters}{7:25--8:30 \textbar{} 65 sec}
+\cue{Spend the full 65 seconds here---this is your headline empirical result. Walk through the three panels of Figure 6 (Archived Non-IID, IID, Fixed 30\% Non-IID) while referencing the highlighted gold row in the table.}
+
+``In our matched-uplink ablation, we ran every policy on the same CPU and verified that every policy transmitted the exact same encoded uplink bytes in each round and seed.
+
+Under archived non-IID budgets on the left, prioritizing high-similarity clients reaches 63.91\%---an improvement of 4.08 percentage points over the CPU replay, winning 4 of 5 seeds, and 2.94 points above Uniform, winning all 5 seeds. By contrast, prioritizing low-similarity clients drops accuracy to 58.14\%.
+
+To ensure this gain does not depend on Adaptive's archived round-by-round schedule, we also tested a preassigned 30\% non-IID budget on the right. High-similarity priority again outperforms Uniform by 3.13 percentage points---62.29\% versus 59.16\%---winning on all five seeds without any prior run. Meanwhile, in the center IID panel, all three policies stay within 0.032 percentage points, confirming that alignment-guided ranking specifically helps under non-IID drift.''
+
+\handover{[If 5 speakers] Finally, [Member E] will discuss system trade-offs, limitations, and next steps.}
+\end{slidebox}
+
+% --- SLIDE 11 ---
+\begin{slidebox}{11}{Critical Analysis: System Trade-offs \& Limitations}{8:30--9:20 \textbar{} 50 sec}
+\cue{Show strong critical thinking (15 rubric points). Proactively address downlink overhead, caching under partial participation, and the remaining gap to Dense.}
+
+``We want to be completely transparent about system trade-offs and limitations.
+
+First, on total communication: under the fixed 30\% non-IID budget, high-similarity priority uses 52.94 megabytes total versus 33.88 for Uniform, due to 19.06 megabytes of extra downlink for $g_{t-1}$. Under full participation, clients can cache the previous global model $w_{t-1}$ and compute $g_{t-1} = w_t - w_{t-1}$ locally at zero extra downlink. However, under partial participation, returning clients would need catch-up data, and deployed ranking also requires exchanging scalar similarity scores and assigned quotas---tiny compared to model parameters, yet an extra coordination step.
+
+Second, on scope: cosine similarity is a directional proxy rather than causal proof of update quality; high-similarity priority at 63.91\% still trails Dense at 67.02\%; and our current study covers Fashion-MNIST, a small CNN, five clients, and pairwise max-min transfers.''
+\end{slidebox}
+
+% --- SLIDE 12 ---
+\begin{slidebox}{12}{Key Takeaways \& Future Directions}{9:20--10:00 \textbar{} 40 sec}
+\cue{Deliver the three takeaways with crisp cadence, summarize concrete next steps, and finish cleanly right before 10:00.}
+
+``To conclude, we take away three core lessons. First, fixed similarity thresholds saturate easily under data heterogeneity, collapsing to uniform quotas in 45 of 50 non-IID rounds and all 50 IID rounds. Second, allocation direction matters under label skew: at identical uplink bytes, prioritizing high-alignment clients outperforms uniform Top-$K$ by 3.13 percentage points across all five seeds. Third, end-to-end byte accounting shows that caching the reference update is essential for net total-bandwidth savings.
+
+Looking ahead, we plan to generalize pairwise transfers to continuous proportional allocation across all clients, test Dirichlet non-IID partitions and larger architectures such as CIFAR-10, and evaluate cached reference updates under partial participation. Thank you for listening---we are happy to take your questions.''
+\end{slidebox}
+
+% =========================================================================
+% SECTION 3: BACKUP SLIDES & 15-MINUTE TA Q&A DEFENSE TRANSCRIPTS
+% =========================================================================
+\section{Backup Slides \& 15-Minute TA Q\&A Spoken Defense}
+
+During the 15-minute Q\&A (15 rubric points), TAs assess each member's independent understanding. Use the prepared spoken responses below and jump to Backup Slides A or B when helpful.
+
+\begin{qabox}{Backup Slide A (Figure 3) --- Q1: Non-IID variance is $\pm 3\text{--}4.5\%$. Are $+3.13$ pp gains meaningful?}
+\textbf{Spoken Response:} ``Let's jump to Backup Slide A showing per-seed test accuracy. The large cross-seed standard deviation comes from different random two-shard label splits having very different baseline difficulty---for example, seed 512 is consistently much easier than seed 4096 across every method. When we control for partition difficulty via within-seed paired comparisons, high-similarity priority beats Uniform on all 5 out of 5 seeds in both archived non-IID and fixed 30\% non-IID.''
+\end{qabox}
+
+\begin{qabox}{Backup Slide B (Figure 4) --- Q2: Why did you run 10 rounds instead of 20 rounds?}
+\textbf{Spoken Response:} ``If we look at Backup Slide B, under IID partitioning all five methods already converge smoothly to 86.2\%--86.5\% by round 10, with 78\% uplink savings. Under non-IID, client drift and the gap between Dense and compressed methods were already pronounced by round 10. Running 10 rounds let us complete 5-seed replications and the entire matched-uplink ablation across all three regimes within our compute budget.''
+\end{qabox}
+
+\begin{qabox}{Q3: Why did high-similarity priority beat low-similarity priority? Doesn't that starve minority clients?}
+\textbf{Spoken Response:} ``Under strong label skew, a highly divergent local delta often reflects overfitting to a client's two local classes rather than improving the shared global objective. Giving more coordinates to aligned updates stabilizes global descent. Crucially, because all compressed policies keep local error feedback ($e_{t+1,i} = u_{t,i} - c_{t,i}$), lower-alignment clients are not permanently discarded---their dropped coordinates accumulate locally and get transmitted in later rounds.''
+\end{qabox}
+
+\begin{qabox}{Q4: Why does CPU replay give 59.83\% while Table 2 reports 60.03\% for Adaptive?}
+\textbf{Spoken Response:} ``Our main table runs were executed on the original GPU/Colab runtime, whereas the matched-uplink ablation was executed on a single CPU to ensure exact deterministic paired comparisons across all policies. That 0.20 percentage-point hardware and floating-point drift is precisely why we replayed the original Adaptive assignments on the same CPU as our paired control.''
+\end{qabox}
+
+\begin{qabox}{Q5: Doesn't ranking require extra coordination before clients encode their updates?}
+\textbf{Spoken Response:} ``Yes, we explicitly note this in Section 6.6. In a deployed protocol, after local training each client would send a 4-byte scalar cosine score $s_{t,i}$ to the server and receive back a 4-byte integer quota $k_{t,i}$. That adds only 8 bytes per client per round---negligible relative to roughly 250-kilobyte sparse uploads---though it introduces one lightweight latency round-trip.''
+\end{qabox}
+
+\begin{qabox}{Q6: Why transfer $\lfloor \bar{k}_t / 4 \rfloor$ only between the single max and min client?}
+\textbf{Spoken Response:} ``With $N = 5$ clients, a pairwise transfer between the single highest- and lowest-scoring clients is the simplest clean intervention that preserves the exact integer uplink sum $K_t$ without introducing extra tuning hyperparameters such as a softmax temperature. Extending this to continuous proportional allocation across all clients is our primary next step.''
+\end{qabox}
+
+\end{document}

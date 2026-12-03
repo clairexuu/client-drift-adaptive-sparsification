@@ -1,0 +1,24 @@
+{
+  "clients": 5,
+  "rounds": 10,
+  "local_epochs": 1,
+  "batch_size": 64,
+  "lr": 0.03,
+  "low_rate": 0.1,
+  "high_rate": 0.3,
+  "default_rate": 0.2,
+  "tau": 0.5,
+  "seeds": [
+    256,
+    512,
+    1024,
+    2048,
+    4096
+  ],
+  "settings": [
+    "iid",
+    "noniid"
+  ],
+  "max_train": null,
+  "max_eval": null
+}

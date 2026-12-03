@@ -1,0 +1,8 @@
+{
+  "torch": "2.14.1+cu130",
+  "torchvision": "0.29.1+cu130",
+  "gpu": "Tesla T4",
+  "pilot": false,
+  "comparison": "fixed30",
+  "setting": "noniid"
+}

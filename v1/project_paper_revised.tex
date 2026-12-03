@@ -1,0 +1,557 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[margin=0.85in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue!55!black,citecolor=blue!55!black,urlcolor=blue!55!black}
+\newcommand{\safeincludegraphics}[2][width=0.95\linewidth]{%
+  \IfFileExists{#2}{%
+    \includegraphics[#1]{#2}%
+  }{%
+    \framebox{\parbox{0.85\linewidth}{\centering
+      \vspace{2.2cm}
+      \textbf{Image Placeholder (Preview Mode)} \\
+      \small\textit{Overleaf will automatically render} \texttt{\detokenize{#2}}
+      \vspace{2.2cm}
+    }}%
+  }%
+}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.65em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.65em}{}
+\title{Client-Drift-Aware Adaptive Sparsification\\for Communication-Efficient Federated Learning}
+\author{[Add team members]}
+\date{CS 260D Project Report}
+\begin{document}
+\maketitle
+
+\section{Abstract}
+
+Federated learning can reduce uplink traffic by transmitting only the
+largest coordinates of client updates. We test whether cosine alignment
+with the previous global update helps decide how to divide a shared
+Top-$K$ budget. On Fashion-MNIST with five clients and five seeds, the
+original threshold rule gives larger quotas to low-alignment clients. Its final
+test accuracy is similar to budget-matched fixed Top-$K$ under IID
+and label-skewed non-IID partitions. Because the rule rarely assigns different
+quotas within a round, we compare both similarity-ranking directions and uniform
+allocation at exactly the same encoded uplink cost per round. With
+archived non-IID budgets, prioritizing high-alignment clients reaches
+63.906\% versus 59.830\% for the original allocation replayed on the
+same CPU. With a preassigned 30\% non-IID budget, it improves over uniform
+allocation by 3.134 percentage points and wins on all five seeds. All
+three IID ranking comparisons are within 0.032 percentage points in
+mean accuracy. Ranking therefore improves accuracy at matched uplink
+in the tested non-IID setting, with additional downlink to distribute
+the reference update.
+
+\section{Introduction}
+
+Federated learning (FL) enables multiple participants to train a shared
+model while keeping raw data on their own devices. A common approach,
+Federated Averaging (FedAvg), repeatedly distributes a global model to
+selected clients, lets them perform local optimization, and aggregates
+their updated models at a server \cite{fedavg}. This arrangement is useful
+when data are naturally decentralized, but its effectiveness depends
+partly on repeated communication between clients and server.
+
+Communication can become a major cost as the model grows, the number of
+clients increases, or training requires many rounds. One practical
+approach is sparse communication: rather than transmitting every
+coordinate of a model update, a client sends only a limited subset. In
+Top-$K$ sparsification, the client retains the coordinates with the
+largest absolute magnitudes. However, a fixed sparsity rate treats all
+client updates equally, even when clients have different data
+distributions and optimization behavior.
+
+This issue is especially interesting under non-independent and
+identically distributed (non-IID) data. When clients observe different
+labels or feature distributions, their locally trained models may move
+in different directions. We hypothesize that an update that differs from
+the recent global training direction may deserve a larger communication
+budget than one that is already well aligned. The hypothesis does not
+imply that disagreement always contains useful information: noisy,
+unstable, or outlier clients may also disagree.
+
+We therefore propose a lightweight client-drift-aware adaptive
+sparsification rule. Each client compares its current local model delta
+with the previous round's aggregated global delta using
+cosine similarity. Based on this score, it selects one of two uplink
+Top-$K$ budgets. We combine the rule with error feedback so that
+coordinates discarded in one round can influence later transmissions.
+The objective is not to claim a new compression primitive, but to test
+whether simple client-dependent budget allocation offers a favorable
+accuracy--communication trade-off against matched fixed-rate
+compression.
+
+We implement a similarity-guided policy on top of FedAvg and compare it
+with dense and fixed-rate Top-$K$ baselines under IID and non-IID
+partitions. We then hold the encoded uplink budget fixed in each round
+and compare uniform allocation with both directions of similarity
+ranking. This comparison lets us test the original hypothesis directly
+and evaluate whether the stronger allocation works with a budget
+set before training.
+
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Federated learning and client drift.}
+FedAvg~\cite{fedavg} trains a shared model by letting each client run several local SGD steps and averaging the resulting models at the server. When client data are non-IID, those local steps pull each client toward its own optimum, a problem known as \emph{client drift}. Drift slows convergence and can bias the global model. SCAFFOLD~\cite{scaffold} corrects drift with control variates that estimate each client's update bias, at the cost of extra state exchanged every round. Instead of correcting drift, we propose to use it as a signal for deciding how much each client should transmit.
+
+\paragraph{Communication compression.}
+Sparsification sends only a subset of update coordinates to reduce uplink traffic. Deep Gradient Compression~\cite{dgc} shows that keeping only the $K$ largest-magnitude coordinates (Top-$K$), combined with momentum correction, preserves accuracy while sending a small fraction of each gradient. Sparse Ternary Compression~\cite{nonIID} uses sparsification in FL and shows that non-IID client data make compression more damaging. Error feedback makes up for the information thrown away by sparsification, by keeping the dropped coordinates locally and adding them to the next update; Stich et al.~\cite{stich2018sparsified} prove that Top-$K$ with this memory converges at the same rate as uncompressed SGD, and Karimireddy et al.~\cite{ef} generalize error-feedback convergence guarantees to broader biased compressors. All of these methods apply one fixed compression rate to every client. We keep their Top-$K$ compressor and error feedback, which all our compressed methods share, and change how the rate is chosen.
+
+\paragraph{Adaptive and client-dependent compression.}
+Several works adapt the compression level instead of fixing it. Han et al.~\cite{han2020adaptive} adjust $k$ from round to round to minimize total training time. DAdaQuant~\cite{honig2022dadaquant} adapts the quantization level both over time and per client, and reports higher uplink compression than non-adaptive baselines. Closest to our setting, DCCF~\cite{sun2026dccf} measures the discrepancy between each client's trained model and the aggregated model, and uses it to decide which clients participate and how strongly each is compressed. This method compresses low-discrepancy clients more heavily. We use the same allocation rule as DCCF, but we test it in a different way. DCCF changes client selection and compression at the same time, so it is hard to tell which change causes its gains. We keep participation fixed and change only each client's Top-$K$ budget. We also compare against fixed-rate baselines that send the same number of uplink bytes. This shows whether giving clients different budgets helps on its own.
+
+\paragraph{Using the global update to guide communication.}
+Other methods use the most recent global update to decide what to send. CMFL~\cite{wang2019cmfl} measures how many parameter signs agree between a client's update and the global update, and skips uploads that fall below a threshold. Time-Correlated Sparsification~\cite{ozfatura2021tcs} builds a shared Top-$K$ mask from the previous global update and lets each client add a small local mask. Both treat agreement with the global update as a sign that an update is important. CMFL therefore saves bandwidth on clients that disagree. DCCF~\cite{sun2026dccf} does the opposite and gives them more. We test both rules under the same byte budget to see which direction works better.
+
+
+\section{Problem Formulation}
+
+Let there be $N$ clients. Client $i$ owns a local dataset $D_i$ with $n_i$
+examples, and the total number of training examples is $n=\sum_i n_i$.
+The federated objective is to minimize
+\begin{equation}
+  F(w)=\sum_{i=1}^{N}\frac{n_i}{n}F_i(w),
+\end{equation}
+where $F_i$ is the average training loss of the model with parameters $w\in\mathbb{R}^d$ on $D_i$.
+
+At communication round $t$, the server broadcasts global parameters $w_t$
+to participating clients. Client $i$ performs local training and obtains
+$w_{t,i}$. Its local model delta is $\Delta_{t,i}=w_{t,i}-w_t$.
+With full communication and weighted averaging, the server applies an
+update of the form
+\begin{equation}
+  w_{t+1}=w_t+\sum_i \alpha_{t,i}\Delta_{t,i},
+\end{equation}
+where $\alpha_{t,i}=n_i/n$ is the participating client's sample-count weight.
+
+For a sparse compressor $C_k(\cdot)$, only $k$ selected coordinates, together
+with their indices, are transmitted. We focus on the total uplink cost
+$B_{\mathrm{up}}$ measured in actual encoded bytes, not merely the fraction
+of nonzero coordinates. Sending a previous global delta to clients also
+incurs downlink cost, which must be acknowledged. Our evaluation asks whether
+the proposed policy achieves higher test accuracy at a comparable
+$B_{\mathrm{up}}$, while also reporting total communication.
+
+Let $g_{t-1}=w_t-w_{t-1}$ denote the previous global model delta.
+For $t>0$, define similarity
+\begin{equation}
+s_{t,i}=\frac{\langle\Delta_{t,i},g_{t-1}\rangle}
+{\|\Delta_{t,i}\|_2\,\|g_{t-1}\|_2}.
+\end{equation}
+Near-zero vectors receive a default budget. A threshold $\tau$ and two
+fractions $r_{\mathrm{low}}<r_{\mathrm{high}}$ determine the communication
+rate. In the proposed rule, $s_{t,i}\geq\tau$ uses $r_{\mathrm{low}}$;
+otherwise the client uses $r_{\mathrm{high}}$. The hypothesis to test is
+that allocating additional coordinates to lower-alignment clients helps
+preserve useful heterogeneity.
+
+\section{Proposed Method}
+
+\subsection{Client-drift-aware budget allocation}
+
+For each selected client in each round, we compute the full local delta
+$\Delta_{t,i}$ after local training and compare its direction with the
+previous aggregate delta $g_{t-1}$ via Eq.~(3), which is a cheap $O(d)$
+vector operation relative to training a neural model. Under the two-level
+threshold rule, each client selects a low Top-$K$ fraction
+$r_{\mathrm{low}}=0.10$ when $s_{t,i}\ge\tau$ and a high fraction
+$r_{\mathrm{high}}=0.30$ otherwise, with threshold $\tau=0.5$ fixed prior
+to test evaluation.
+
+Because a fixed threshold can collapse to uniform quotas whenever all
+clients fall on the same side of $\tau$, we also formulate a
+matched-budget similarity ranking rule to directly test allocation
+direction under a fixed per-round coordinate budget $K_t=\sum_{i=1}^N k_{t,i}$.
+Starting from an approximately even split $\bar{k}_t=\lfloor K_t/N\rfloor$,
+let $i_{\max}=\arg\max_i s_{t,i}$ and $i_{\min}=\arg\min_i s_{t,i}$ denote
+the highest- and lowest-alignment clients in round $t$, and set transfer
+size $\Delta k_t=\lfloor \bar{k}_t/4\rfloor$ (clipped to valid bounds
+$[0,d]$). \emph{High-similarity priority} reassigns
+\begin{equation}
+  k_{t,i_{\max}} \leftarrow \bar{k}_t + \Delta k_t, \qquad
+  k_{t,i_{\min}} \leftarrow \bar{k}_t - \Delta k_t,
+\end{equation}
+while \emph{Low-similarity priority} swaps the roles of $i_{\max}$ and
+$i_{\min}$. Both ranking rules preserve the exact per-round sum $K_t$ and
+fall back to an even split when no reference update $g_{t-1}$ is available.
+
+\subsection{\texorpdfstring{Top-$K$}{Top-K} transmission with error feedback}
+
+Client $i$ maintains a residual $e_{t,i}$, initially zero. Given an
+assigned coordinate quota $k_{t,i}$ (with $k_{t,i}=\lceil r_{t,i}d\rceil$
+under rate-based rules), it forms $u_{t,i}=\Delta_{t,i}+e_{t,i}$,
+compresses it as $c_{t,i}=\operatorname{TopK}(u_{t,i},k_{t,i})$, then
+sets $e_{t+1,i}=u_{t,i}-c_{t,i}$.
+The sparse message contains coordinate indices and corresponding values;
+the server reconstructs the delta and takes a sample-count-weighted
+average of participating client messages. The same residual mechanism is
+used in fixed Top-$K$ baselines for fairness.
+
+\subsection{Implementation details and edge cases}
+
+At the first round ($t=0$), no previous global delta exists; the threshold
+method uses a predefined default compression ratio $r_{\mathrm{default}}=0.20$
+($k=21{,}174$ coordinates). If cosine similarity is undefined because a delta
+has negligible norm, it also falls back to $r_{\mathrm{default}}$ (or an even
+split for ranking). The server keeps the global model broadcast consistent
+across methods. Each dense broadcast ($w_t$ or $g_{t-1}$) is accounted at
+$4d+13$ bytes per client (\texttt{float32} parameters plus a 13-byte message
+header, totaling $423{,}477$ bytes for $d=105{,}866$), and each sparse uplink
+is accounted at $8k_{t,i}+13$ bytes ($k_{t,i}$ \texttt{int32} indices,
+$k_{t,i}$ \texttt{float32} values, and the 13-byte header). Because our
+implementation broadcasts $g_{t-1}$ to every client for $t>0$, those extra
+downlink bytes are fully included in Adaptive's and the ranking policies'
+reported communication totals.
+
+\section{Experiments}
+
+We evaluate the original Adaptive rule and then isolate the effect of
+client-level budget allocation in a separate set of matched-uplink experiments.
+
+\subsection{Dataset, model, and training setup}
+
+We evaluate on Fashion-MNIST with a small CNN ($d=105{,}866$ trainable
+parameters) implemented in PyTorch. From the 60,000 official training
+examples, we hold out a 5,000-example validation subset for monitoring
+and hyperparameter checks and partition the remaining 55,000 examples
+across $N=5$ simulated clients on a single CPU machine under both
+approximately IID and label-skewed non-IID splits. The official
+10,000-example test split is used exclusively for final evaluation after
+the last round.
+
+Following pilot observations showing clear convergence under IID and
+pronounced client drift under non-IID, we run $T=10$ communication rounds
+with full client participation ($N=5$), 1 local epoch per round,
+mini-batch size 64, and local SGD with learning rate $\eta=0.03$. Every
+configuration is repeated across five random seeds ($256, 512, 1024,
+2048, 4096$).
+
+\subsection{Baselines and fairness controls}
+
+We compare (1) \textbf{Dense} FedAvg, (2) \textbf{Fixed10} (fixed
+Top-$K$ with $r=0.10$, $k=10{,}587$), (3) \textbf{Fixed30} (fixed
+Top-$K$ with $r=0.30$, $k=31{,}760$), (4) \textbf{Matched} (budget-matched
+fixed Top-$K$ whose constant per-round quota $k_{\mathrm{matched}}$ matches
+Adaptive's seed-specific average uplink), and (5) \textbf{Adaptive} (the
+proposed two-level rule with $r_{\mathrm{low}}=0.10$,
+$r_{\mathrm{high}}=0.30$, $r_{\mathrm{default}}=0.20$, and $\tau=0.5$).
+All compressed methods use the same client-side error-feedback rule, and
+model initialization, participating clients, local training steps, and data
+partitions are held constant across comparable runs per seed. The matched
+baseline is particularly important because our adaptive scheme transmits
+more than 10\% of coordinates on average.
+
+\subsection{Metrics and evaluation protocol}
+
+We report final test accuracy after round 10, validation accuracy by round,
+cumulative uplink bytes (including values, indices, and header metadata),
+and validation accuracy versus cumulative uplink bytes. We also report
+downlink and total communication to assess overall efficiency. Runtime on
+a single-machine CPU simulator is informative for local overhead but cannot
+establish a speedup on a real wide-area network.
+
+\subsection{Results}
+We report final test results from five seeds (256, 512, 1024, 2048, and 4096), with 10 communication rounds per run. Tables~\ref{tab:iid_results} and~\ref{tab:noniid_results} report mean test accuracy with sample standard deviation and mean cumulative communication. Communication is measured in decimal MB ($10^6$ bytes). Bold identifies our method.
+
+Under IID partitioning, Adaptive reaches $86.218\pm0.084\%$ test accuracy, compared with $86.454\pm0.064\%$ for Dense and $86.204\pm0.033\%$ for Matched. Adaptive is 0.236 percentage points below Dense and 0.014 percentage points above Matched. Fixed10 and Fixed30 reach $86.146\%$ and $86.406\%$, respectively.
+
+Under non-IID partitioning, Adaptive reaches $60.032\pm4.501\%$, compared with $67.024\pm4.252\%$ for Dense and $60.294\pm3.818\%$ for Matched. Fixed10 and Fixed30 reach $58.976\%$ and $59.436\%$, respectively. Adaptive is 6.992 percentage points below Dense and 0.262 percentage points below Matched. Figure~\ref{fig:final_accuracy} summarizes the final test results, and Figure~\ref{fig:seed_accuracy} shows each seed separately. Adaptive's non-IID accuracy ranges from $56.06\%$ to $66.59\%$ and is below Dense for all five seeds.
+
+Adaptive's mean cumulative uplink is 4.66 MB under IID and 12.11 MB under non-IID, compared with 21.17 MB for Dense in both settings: reductions of approximately $78.0\%$ and $42.8\%$, respectively. Matched uses nearly the same uplink budget as Adaptive. Adaptive's downlink is 40.23 MB, compared with 21.17 MB for the other methods. Its total communication is 44.89 MB under IID and 52.34 MB under non-IID, versus 42.35 MB for Dense. Figure~\ref{fig:communication} separates uplink and downlink communication.
+
+Figures~\ref{fig:iidAccuracyPlots} and~\ref{fig:noniidAccuracyPlots} show validation accuracy against communication round and cumulative uplink for IID and non-IID partitioning. While IID trajectories improve smoothly, all compressed non-IID runs exhibit late-round validation oscillations (including a drop from round 9 to round 10), whereas Dense continues rising steadily. These trajectories use validation accuracy; the tables and final-accuracy plots report test accuracy evaluated after the last round.
+
+The nearly matched uplink totals leave open whether the choice of
+clients receiving larger quotas matters. Section~\ref{sec:allocation_ablation}
+holds the encoded uplink fixed in each round and compares who receives
+those quotas.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{IID results over five seeds and 10 communication rounds. Test accuracy is mean $\pm$ sample standard deviation (\%). Communication is averaged over seeds and measured in decimal MB. Bold denotes our method.}
+\label{tab:iid_results}
+\begin{tabular}{lrrrr}
+\toprule
+Method & Test accuracy (\%) & Uplink & Downlink & Total \\
+\midrule
+\textbf{Adaptive (ours)} & $\boldsymbol{86.218 \pm 0.084}$ & \textbf{4.66} & \textbf{40.23} & \textbf{44.89} \\
+Dense & $86.454 \pm 0.064$ & 21.17 & 21.17 & 42.35 \\
+Fixed10 & $86.146 \pm 0.138$ & 4.24 & 21.17 & 25.41 \\
+Fixed30 & $86.406 \pm 0.061$ & 12.70 & 21.17 & 33.88 \\
+Matched & $86.204 \pm 0.033$ & 4.66 & 21.17 & 25.83 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Non-IID results over five seeds and 10 communication rounds. Test accuracy is mean $\pm$ sample standard deviation (\%). Communication is averaged over seeds and measured in decimal MB. Bold denotes our method.}
+\label{tab:noniid_results}
+\begin{tabular}{lrrrr}
+\toprule
+Method & Test accuracy (\%) & Uplink & Downlink & Total \\
+\midrule
+\textbf{Adaptive (ours)} & $\boldsymbol{60.032 \pm 4.501}$ & \textbf{12.11} & \textbf{40.23} & \textbf{52.34} \\
+Dense & $67.024 \pm 4.252$ & 21.17 & 21.17 & 42.35 \\
+Fixed10 & $58.976 \pm 3.801$ & 4.24 & 21.17 & 25.41 \\
+Fixed30 & $59.436 \pm 3.484$ & 12.70 & 21.17 & 33.88 \\
+Matched & $60.294 \pm 3.818$ & 12.11 & 21.17 & 33.29 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\safeincludegraphics[width=0.95\linewidth]{Experiments_plots/accuracy_mean_std.png}
+\caption{Final test accuracy after 10 rounds under IID and non-IID partitioning. Small circles represent individual seeds; diamonds and error bars represent the mean and sample standard deviation across five seeds. The panels use different vertical scales.}
+\label{fig:final_accuracy}
+\end{figure}
+
+
+\begin{figure}[htbp]
+\centering
+\safeincludegraphics[width=0.95\linewidth]{Experiments_plots/communication_breakdown.png}
+\caption{Mean cumulative communication over 10 rounds. Solid bars indicate uplink and hatched segments indicate downlink; labels give total communication in decimal MB.}
+\label{fig:communication}
+\end{figure}
+
+
+\begin{figure}[htbp]
+\centering
+\safeincludegraphics[width=0.95\linewidth]{Experiments_plots/accuracy_per_seed.png}
+\caption{Final test accuracy (\%) for every seed and method after 10 rounds. Each panel uses its own color scale.}
+\label{fig:seed_accuracy}
+\end{figure}
+
+
+\begin{figure}[htbp]
+\centering
+\safeincludegraphics[width=0.95\linewidth]{Experiments_plots/iidAccuracyPlots.png}
+\caption{IID validation accuracy versus communication round (left) and cumulative uplink communication (right) for the five methods. Test accuracy is evaluated only after the final round.}
+\label{fig:iidAccuracyPlots}
+\end{figure}
+
+
+\begin{figure}[htbp]
+\centering
+\safeincludegraphics[width=0.95\linewidth]{Experiments_plots/noniidAccuracyPlots.png}
+\caption{Non-IID validation accuracy versus communication round (left) and cumulative uplink communication (right) for the five methods. Test accuracy is evaluated only after the final round.}
+\label{fig:noniidAccuracyPlots}
+\end{figure}
+
+\subsection{Matched-Uplink Allocation Ablation}
+\label{sec:allocation_ablation}
+
+We tested whether the same uplink budget works better when more
+coordinates go to clients whose updates are more aligned with the
+previous global update. We ran all comparisons on a single CPU using the
+same Fashion-MNIST partitions, five seeds, model, local training,
+error feedback, and 10 communication rounds as in the main experiments.
+We checked that every policy used exactly the same number of encoded
+uplink bytes in each round for each seed within a comparison.
+
+For the archived budgets, we reused the per-round totals from the
+original Adaptive runs. In the non-IID setting, we also replayed the
+original client assignments on the same CPU and reversed the original
+quota ordering by assigning larger quotas to higher-scoring clients.
+The original rule gave different quotas within only 5 of 50 non-IID
+seed-rounds and none of the 50 IID seed-rounds, because IID cosine
+similarities consistently remained above $\tau=0.5$ while non-IID
+similarities almost always fell below $\tau=0.5$ (and even turned
+negative in later rounds, e.g., ranging from $-0.063$ to $0.482$ across
+rounds 2--10 for Adaptive in seed 4096). To test allocation even
+when the original quotas were identical, we applied the matched-budget
+ranking rule in Eq.~(4), transferring $\lfloor \bar{k}_t/4\rfloor$
+coordinates (clipped to valid bounds) between the clients with the
+highest and lowest cosine similarity. The two ranking policies swap
+which client receives the larger quota and use an even split when there
+is no reference update, including in round one. We also tested a non-IID
+budget fixed before training at $5\lceil 0.30d\rceil$ coordinates per
+round, where $d$ is the number of model parameters. This comparison
+requires no archived client quotas.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Allocation ablation over five seeds. Final test accuracy is
+mean $\pm$ sample standard deviation (\%). Uplink and total communication
+are means in decimal MB.}
+\label{tab:allocation_ablation}
+\begin{tabular}{lrrr}
+\toprule
+Policy & Test accuracy (\%) & Uplink & Total \\
+\midrule
+\multicolumn{4}{l}{\textit{Non-IID, archived Adaptive budgets}} \\
+Adaptive assignment replay & $59.830 \pm 4.443$ & 12.112 & 52.342 \\
+Reverse original quotas & $61.598 \pm 3.958$ & 12.112 & 52.342 \\
+Uniform & $60.966 \pm 3.736$ & 12.112 & 33.286 \\
+Low-similarity priority & $58.136 \pm 5.443$ & 12.112 & 52.342 \\
+High-similarity priority & $63.906 \pm 4.011$ & 12.112 & 52.342 \\
+\midrule
+\multicolumn{4}{l}{\textit{IID, archived Adaptive budgets}} \\
+Uniform & $86.204 \pm 0.096$ & 4.659 & 25.833 \\
+Low-similarity priority & $86.208 \pm 0.095$ & 4.659 & 44.889 \\
+High-similarity priority & $86.176 \pm 0.070$ & 4.659 & 44.889 \\
+\midrule
+\multicolumn{4}{l}{\textit{Non-IID, fixed 30\% budget}} \\
+Uniform & $59.160 \pm 3.563$ & 12.705 & 33.879 \\
+Low-similarity priority & $57.910 \pm 4.716$ & 12.705 & 52.935 \\
+High-similarity priority & $62.294 \pm 3.132$ & 12.705 & 52.935 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\safeincludegraphics[width=\linewidth]{Experiments_plots/allocation_accuracy.png}
+\caption{Final test accuracy at matched per-round uplink budgets.
+Circles show individual seeds. Diamonds and error bars show the mean
+and sample standard deviation across five seeds. The IID panel uses
+a different vertical scale.}
+\label{fig:allocation_accuracy}
+\end{figure}
+
+\paragraph{Archived budgets.}
+Simply reversing the original quotas raises non-IID accuracy from
+59.830\% to 61.598\%, but can change allocation only in rounds with
+different quotas. Ranking creates a quota difference even when the
+original rule gives all clients the same amount. In
+Figure~\ref{fig:allocation_accuracy}, high-similarity priority reaches
+63.906\%, 4.076 percentage points above the CPU replay and 2.940 points
+above Uniform. Despite substantial cross-seed variance driven by different
+non-IID partitions, within-seed paired gains are highly consistent:
+high-similarity priority beats the CPU replay in four of five seeds and
+outperforms Uniform in all five seeds. Low-similarity priority reaches
+58.136\% with the same uplink budget and transfer magnitude.
+
+\paragraph{Fixed budget and IID comparison.}
+A fixed 30\% budget tests whether the gain depends on the original
+rule's round-by-round budget schedule. High-similarity priority reaches
+62.294\% versus 59.160\% for Uniform, a paired gain of 3.134 percentage
+points with a win in every seed (5/5), at the cost of 19.056 MB of extra
+downlink from broadcasting $g_{t-1}$ (52.935 MB versus 33.879 MB total).
+Under IID, the three means are within 0.032 percentage points.
+The same ranking rule thus has a measurable benefit in the tested
+label-skewed setting and little effect in the tested IID setting.
+
+\subsection{Discussion}
+
+\paragraph{IID results.}
+Adaptive achieved 86.218\% test accuracy, close to Dense's 86.454\%, while reducing uploaded data by about 78\%. This shows that Adaptive can save upload bandwidth with a small accuracy loss on IID data. However, the fixed-rate methods also performed well, so this result alone does not show that adaptive allocation is better.
+
+\paragraph{Non-IID results.}
+Adaptive saved about 42.8\% of uploaded data compared with Dense, but its mean accuracy was 6.992 percentage points lower. It also performed worse than Dense on all five seeds. Therefore, the current results do not support our expectation that Adaptive would preserve accuracy better on non-IID data. One possible reason is that a different update direction does not always mean more useful information. Giving these updates a larger budget may not improve training.
+
+\paragraph{Comparison with Matched.}
+Matched used almost the same upload budget as Adaptive. Their mean accuracy differed by only 0.014 percentage points on IID data and 0.262 percentage points on non-IID data. These results do not show a clear benefit from our adaptive rule. However, Matched's fixed rate was calculated after running Adaptive, so this rate would need to be estimated before using Matched in practice.
+
+\paragraph{What the allocation ablation shows.}
+The original threshold rule saturated on one side of $\tau=0.5$ in almost
+every round (giving equal quotas in 45/50 non-IID and 50/50 IID
+seed-rounds) and favored low alignment when it did distinguish between
+clients. The paired comparisons show that allocation direction matters
+in this non-IID setting. One possible explanation is that giving more
+coordinates to updates aligned with the recent global direction helps
+preserve progress, while larger quotas for divergent updates can amplify
+client-specific directions. Cosine similarity measures directional
+agreement, and the experiment does not establish why an individual update
+helps. The fixed-budget comparison provides evidence for the allocation
+rule without requiring a prior Adaptive run, within the same dataset and
+partition setup.
+
+\paragraph{Downlink cost and caching.}
+Adaptive downloaded more data because our implementation also sent the previous global update to each client. As a result, its total communication was higher than Dense's, despite its lower upload cost. This extra download could be avoided when clients participate in every round. Each client could keep a copy of the previous global model and calculate the global update using the newly downloaded model. If a client misses a round and does not receive that model, it may need extra data to catch up. This caching improvement was not used in our experiments, so the reported communication costs remain unchanged.
+
+The same trade-off applies to the ranking policies. Under the fixed
+budget, high-similarity priority uses 52.935 MB total versus
+33.879 MB for Uniform. The simulator ranks clients' scores together
+before encoding their updates. The communication totals include model
+and reference broadcasts and encoded updates. A deployed ranking
+protocol would also have to exchange scalar scores and assigned quotas
+(minimal metadata relative to model parameters).
+
+\section{Conclusion}
+
+On Fashion-MNIST, the original threshold-based Adaptive rule reduces
+uplink traffic but does not clearly improve on budget-matched fixed
+Top-$K$ because fixed thresholds rarely differentiate clients and assign
+larger quotas to divergent updates. Our allocation ablation finds that
+which clients receive larger quotas matters under label skew.
+High-similarity ranking improves over uniform allocation by 3.134
+percentage points across all five seeds at the same fixed non-IID uplink
+budget, with little effect under IID. The improvement comes with extra
+downlink in our implementation. Concrete next steps are to generalize
+pairwise quota transfers to continuous proportional allocation across all
+clients, test the ranking policy across additional heterogeneity regimes
+(such as Dirichlet partitions and larger models), and evaluate total
+communication in a protocol that caches the reference update under partial
+participation while accounting for score and quota coordination.
+
+\section{Contributions}
+
+[TO COMPLETE: Add each team member's name and concrete
+contributions to the idea, implementation, presentation, and report
+writing. The course instructions expect every member to contribute to
+all four areas; do not assign unperformed work.]
+
+\begin{thebibliography}{11}
+\bibitem{fedavg} B. McMahan, E. Moore, D. Ramage, S. Hampson, and B. Ag\"uera y Arcas.
+``Communication-Efficient Learning of Deep Networks from Decentralized Data.''
+\emph{AISTATS}, 2017. \url{https://proceedings.mlr.press/v54/mcmahan17a.html}
+
+\bibitem{scaffold} S. P. Karimireddy, S. Kale, M. Mohri, S. Reddi, S. U. Stich, and A. T. Suresh.
+``SCAFFOLD: Stochastic Controlled Averaging for Federated Learning.''
+\emph{ICML}, 2020. \url{https://proceedings.mlr.press/v119/karimireddy20a.html}
+
+\bibitem{dgc} Y. Lin, S. Han, H. Mao, Y. Wang, and W. J. Dally.
+``Deep Gradient Compression: Reducing the Communication Bandwidth for Distributed Training.''
+\emph{ICLR}, 2018. \url{https://arxiv.org/abs/1712.01887}
+
+\bibitem{nonIID} F. Sattler, S. Wiedemann, K.-R. M\"uller, and W. Samek.
+``Robust and Communication-Efficient Federated Learning from Non-IID Data.''
+\emph{IEEE Transactions on Neural Networks and Learning Systems}, 2020.
+\url{https://arxiv.org/abs/1903.02891}
+
+\bibitem{stich2018sparsified} S. U. Stich, J.-B. Cordonnier, and M. Jaggi.
+``Sparsified SGD with Memory.''
+\emph{NeurIPS}, 2018. \url{https://proceedings.neurips.cc/paper/2018/hash/b440509a0106086a67bc2ea9df0a1dab-Abstract.html}
+
+\bibitem{han2020adaptive} P. Han, S. Wang, and K. K. Leung.
+``Adaptive Gradient Sparsification for Efficient Federated Learning: An Online Learning Approach.''
+\emph{ICDCS}, 2020. \url{https://arxiv.org/abs/2001.04756}
+
+\bibitem{honig2022dadaquant} R. H\"onig, Y. Zhao, and R. Mullins.
+``DAdaQuant: Doubly-adaptive Quantization for Communication-efficient Federated Learning.''
+\emph{ICML}, 2022. \url{https://proceedings.mlr.press/v162/honig22a.html}
+
+\bibitem{sun2026dccf} X. Sun, C. Wu, X. Kong, G. Zhang, R. Du, and W. Sun.
+``DCCF: Dynamic Co-optimizing Client Selection and Gradient Compression for Efficient-Robust FL under Non-IID Data.''
+\emph{Expert Systems with Applications}, 322:132239, 2026. \url{https://doi.org/10.1016/j.eswa.2026.132239}
+
+\bibitem{wang2019cmfl} L. Wang, W. Wang, and B. Li.
+``CMFL: Mitigating Communication Overhead for Federated Learning.''
+\emph{ICDCS}, 2019. \url{https://home.cse.ust.hk/~weiwa/papers/cmfl-icdcs19.pdf}
+
+\bibitem{ozfatura2021tcs} E. Ozfatura, K. Ozfatura, and D. G\"und\"uz.
+``Time-Correlated Sparsification for Communication-Efficient Federated Learning.''
+arXiv:2101.08837, 2021. \url{https://arxiv.org/abs/2101.08837}
+
+\bibitem{ef} S. P. Karimireddy, Q. Rebjock, S. U. Stich, and M. Jaggi.
+``Error Feedback Fixes SignSGD and Other Gradient Compression Schemes.''
+\emph{ICML}, 2019. \url{https://proceedings.mlr.press/v97/karimireddy19a.html}
+\end{thebibliography}
+
+\end{document}

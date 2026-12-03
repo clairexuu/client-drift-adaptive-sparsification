@@ -1,0 +1,5 @@
+seed,setting,method,test_accuracy,adaptive_accuracy,delta_pp,local_replay_accuracy,delta_vs_local_replay_pp,local_control_method,local_control_accuracy,delta_vs_local_control_pp,changed_rounds,uplink_bytes,downlink_bytes,total_bytes
+2048,noniid,uniform_matched,0.6086,,,,,uniform_matched,0.6086,0.0,0,12704650,21173850,33878500
+2048,noniid,rank_adaptive,0.5828,,,,,uniform_matched,0.6086,-2.5800000000000045,9,12704650,21173850,33878500
+2048,noniid,rank_reverse,0.6105,,,,,uniform_matched,0.6086,0.19000000000000128,9,12704650,21173850,33878500
+2048,noniid,reweight_high,0.6681,,,,,uniform_matched,0.6086,5.949999999999999,0,12704650,21173850,33878500

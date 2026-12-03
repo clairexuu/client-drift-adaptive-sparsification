@@ -1,0 +1,742 @@
+\documentclass[aspectratio=169,10pt,t]{beamer}
+
+% --- Encoding & Typography (100% pdfLaTeX compatible on Overleaf) ---
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{colortbl}
+\usepackage{array}
+\usepackage{tikz}
+
+% --- Exact Palette Matched to Uploaded UCLA Logo & Seal ---
+\definecolor{UCLALogoBlue}{HTML}{007CC2}   % Vibrant Bruin Blue from UCLA logo background
+\definecolor{UCLADeepBlue}{HTML}{005587}   % Deeper UCLA Blue for crisp headings & footer band
+\definecolor{UCLALogoGold}{HTML}{FDB913}   % Rich Golden-Yellow from UCLA logo lettering
+\definecolor{UCLADarkGold}{HTML}{B47B00}   % Readable dark gold for white-background text
+\definecolor{TealAccent}{HTML}{0F766E}
+\definecolor{WarmAlert}{HTML}{B45309}
+\definecolor{CrimsonHighlight}{HTML}{B91C1C}
+\definecolor{SlateText}{HTML}{1E293B}
+\definecolor{MutedGray}{HTML}{64748B}
+\definecolor{SoftPanel}{HTML}{F1F5F9}
+\definecolor{SoftBlue}{HTML}{EAF5FC}
+\definecolor{SoftGold}{HTML}{FEF9E7}
+\definecolor{SoftTeal}{HTML}{F0FDFA}
+\definecolor{SoftAmber}{HTML}{FFFBEB}
+\definecolor{RuleGray}{HTML}{CBD5E1}
+
+% --- Minimalist Beamer Theme & Generous Usable Canvas ---
+\usetheme{default}
+\usecolortheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{blocks}[rounded][shadow=false]
+\setbeamersize{text margin left=0.75cm, text margin right=0.75cm}
+
+% Tighten display math skips globally to prevent vertical overflow
+\AtBeginDocument{%
+  \setlength{\abovedisplayskip}{4pt}%
+  \setlength{\belowdisplayskip}{4pt}%
+  \setlength{\abovedisplayshortskip}{2pt}%
+  \setlength{\belowdisplayshortskip}{2pt}%
+}
+
+\setbeamercolor{normal text}{fg=SlateText,bg=white}
+\setbeamercolor{structure}{fg=UCLADeepBlue}
+\setbeamercolor{frametitle}{fg=UCLADeepBlue,bg=white}
+\setbeamercolor{title}{fg=white,bg=UCLALogoBlue}
+\setbeamercolor{subtitle}{fg=SoftBlue}
+\setbeamercolor{author}{fg=white}
+\setbeamercolor{date}{fg=SoftBlue}
+\setbeamercolor{item}{fg=UCLALogoBlue}
+\setbeamercolor{subitem}{fg=MutedGray}
+\setbeamercolor{block title}{fg=UCLADeepBlue,bg=SoftBlue}
+\setbeamercolor{block body}{fg=SlateText,bg=SoftPanel}
+\setbeamercolor{alerted text}{fg=CrimsonHighlight}
+
+\setbeamerfont{title}{size=\LARGE,series=\bfseries}
+\setbeamerfont{subtitle}{size=\normalsize}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamerfont{block title}{size=\small,series=\bfseries}
+\setbeamerfont{footline}{size=\scriptsize}
+
+% --- Frame title: title, one-line subtitle, then accent rule on its own line ---
+\makeatletter
+\setbeamertemplate{frametitle}{%
+  \vspace*{0.35em}%
+  {\usebeamerfont{frametitle}\usebeamercolor[fg]{frametitle}\insertframetitle\par}%
+  \nointerlineskip\vspace*{0.35em}%
+  \noindent{\color{UCLALogoGold}\rule{1.2cm}{1.6pt}}%
+  {\color{UCLALogoBlue!45!white}\rule[0.4pt]{\dimexpr\textwidth-1.2cm\relax}{0.8pt}}\par
+}
+\makeatother
+
+% --- Footline: page number right, inside the margin ---
+\newif\ifinbackup
+\inbackupfalse
+\setbeamertemplate{footline}{%
+  \ifnum\value{framenumber}>1
+    \leavevmode\hbox to \paperwidth{%
+      \hfill
+      {\scriptsize\color{MutedGray}\ifinbackup Appendix\else \insertframenumber{} / 11\fi}%
+      \hspace*{0.75cm}}%
+    \vspace*{0.3cm}%
+  \fi
+}
+
+% --- Safe Image Loader (renders real plots on Overleaf; placeholder if missing) ---
+\newcommand{\safeincludegraphics}[2][width=\linewidth]{%
+  \IfFileExists{#2}{%
+    \includegraphics[#1]{#2}%
+  }{%
+    \fcolorbox{RuleGray}{SoftPanel}{%
+      \parbox[c][2.6cm][c]{0.90\linewidth}{\centering
+        \footnotesize\textbf{\color{UCLADeepBlue}Figure Placeholder}\\
+        \scriptsize\color{MutedGray}\texttt{\detokenize{#2}}
+      }%
+    }%
+  }%
+}
+
+% --- Metadata ---
+\title{Client-Drift-Aware Adaptive Sparsification\\for Communication-Efficient Federated Learning}
+\subtitle{CS 260D Large Scale Machine Learning}
+\author{Ziwen Chen, Bo Hu, Stephanie Hwang, Xinyi Xu}
+\institute{University of California, Los Angeles (UCLA)}
+\date{}
+
+\begin{document}
+
+% =========================================================================
+% SLIDE 1: TITLE
+% =========================================================================
+{
+\setbeamercolor{background canvas}{bg=UCLALogoBlue}
+\begin{frame}[plain,c]
+  \begin{tikzpicture}[remember picture, overlay]
+    \fill[UCLALogoGold] (current page.north west) rectangle ([yshift=-0.18cm]current page.north east);
+    \fill[UCLADeepBlue] (current page.south west) rectangle ([yshift=0.62cm]current page.south east);
+    \fill[UCLALogoGold] ([yshift=0.62cm]current page.south west) rectangle ([yshift=0.67cm]current page.south east);
+  \end{tikzpicture}
+
+  {\color{white}\fontsize{18}{23}\selectfont\bfseries Client-Drift-Aware Adaptive Sparsification\\for Communication-Efficient Federated Learning\par}
+  \vspace{0.3cm}
+  {\color{SoftBlue}\large CS 260D Large Scale Machine Learning\par}
+  \vspace{0.45cm}
+
+  {\color{UCLALogoGold}\rule{2.8cm}{2.2pt}}
+  \vspace{0.4cm}
+
+  {\color{white}\small\bfseries Ziwen Chen, Bo Hu, Stephanie Hwang, Xinyi Xu\par}
+  \vspace{0.10cm}
+  {\color{SoftBlue}\footnotesize University of California, Los Angeles\par}
+\end{frame}
+}
+
+% =========================================================================
+% SLIDE 2: MOTIVATION & RESEARCH QUESTION
+% =========================================================================
+\begin{frame}{Motivation \& Research Question}{Why fixed Top-$K$ may be suboptimal under non-IID data}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.44\textwidth}
+      \textbf{\color{UCLADeepBlue}\small Background}
+      \vspace{3pt}
+      \footnotesize
+      \begin{itemize}\setlength{\itemsep}{6pt}
+        \item In FedAvg, clients upload model updates every round, so uplink communication is a major cost.
+        \item Top-$K$ sparsification sends only the largest coordinates of each update.
+        \item Under non-IID data, client updates move in different directions. Low cosine similarity with the previous global update = divergent; high = aligned.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.53\textwidth}
+      \begin{block}{\color{UCLADeepBlue}Problem}
+        \footnotesize
+        Fixed Top-$K$ gives every client the same budget. Prior work disagrees on divergent clients: FedProx and SCAFFOLD treat divergence as harmful and limit it during local training, while DCCF gives divergent clients more budget.
+      \end{block}
+      \vspace{-0.12cm}
+      \begin{block}{\color{TealAccent}Our Idea}
+        \footnotesize
+        Use cosine similarity to set each client's Top-$K$ budget. Adaptive gives divergent clients more. We then compare Uniform, Aligned, and Divergent at the same per-round uplink budget.
+      \end{block}
+      \vspace{-0.12cm}
+      \begin{block}{\color{UCLADarkGold}Expected Benefit}
+        \footnotesize
+        Higher accuracy than fixed Top-$K$ at the same uplink bytes, using a cheap $O(d)$ score, where $d$ is the number of model parameters, with no extra downlink.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =========================================================================
+% SLIDE 3: RELATED WORK & LITERATURE TENSION
+% =========================================================================
+\begin{frame}{Related Work}{Should divergent clients get less budget or more?}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.15}
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.37\textwidth}>{\raggedright\arraybackslash}p{0.36\textwidth}@{}}
+    \toprule
+    \textbf{Area / Prior Work} & \textbf{Core Mechanism} & \textbf{Our Study} \\
+    \midrule
+    \textbf{Drift Correction}\\
+    {\scriptsize FedProx [2], SCAFFOLD [3]} &
+    Limit drift during local training; treat divergence as harmful. &
+    We use drift as a signal for how much each client sends. \\
+    \textbf{Fixed Compression}\\
+    {\scriptsize DGC [4], STC [5], EF [6, 12]} &
+    Top-$K$ + error feedback, with the same rate for every client. &
+    We keep Top-$K$ + error feedback and change only how the budget is split. \\
+    \rowcolor{SoftBlue}
+    \textbf{Favor Aligned} & & \\
+    \rowcolor{SoftBlue}
+    {\scriptsize CMFL [10], TCS [11]} &
+    Use the previous global update; treat agreement with it as important. &
+    One direction we compare. \\
+    \rowcolor{SoftGold}
+    \textbf{Favor Divergent} & & \\
+    \rowcolor{SoftGold}
+    {\scriptsize DCCF [9]} &
+    Compresses aligned clients more, but also changes which clients participate. &
+    Adaptive follows this direction; we keep participation fixed. \\
+    \bottomrule
+  \end{tabular}
+  \vspace{0.3cm}
+
+  \centering
+  \footnotesize\color{UCLADeepBlue}\textbf{Our setting:} same Top-$K$ + error feedback, fixed participation, and Uniform, Aligned, and Divergent compared at the same per-round uplink budget.
+\end{frame}
+
+% =========================================================================
+% SLIDE 4: PROBLEM FORMULATION & DRIFT SIGNAL
+% =========================================================================
+\begin{frame}
+  {Problem Formulation}
+  {Comparing local and global update directions}
+
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \textbf{\color{UCLADeepBlue}\small Federated Objective}
+      \footnotesize
+      \[
+        \min_{w \in \mathbb{R}^d} F(w)
+        = \sum_{i=1}^{N} \frac{n_i}{n} F_i(w),
+        \qquad n = \sum_{i=1}^{N} n_i.
+      \]
+      $F_i(w)$ is the average training loss on client $i$.
+
+      \vspace{0.3cm}
+      \textbf{\color{UCLADeepBlue}\small Local and Global Updates}
+      \begin{itemize}\setlength{\itemsep}{4pt}
+        \item \textbf{Current local update:}
+        $\Delta_{t,i} = w_{t,i} - w_t$\\
+        Client $i$ trains from global model $w_t$ to local model $w_{t,i}$.
+
+        \item \textbf{Server update:}
+        $w_{t+1} = w_t + \sum_{i=1}^{N} \frac{n_i}{n}\,\Delta_{t,i}$\\
+        Weighted average of the client updates.
+
+        \item \textbf{Previous global update:}
+        $g_{t-1} = w_t - w_{t-1}$\\
+        The difference between two consecutive global models.
+      \end{itemize}
+    \end{column}
+
+    \begin{column}{0.48\textwidth}
+      \begin{block}{\color{UCLADeepBlue}Cosine Alignment Score}
+        \footnotesize
+        For $t>0$ and nonzero update norms:
+        \[
+          s_{t,i}
+          = \frac{\langle \Delta_{t,i},\, g_{t-1} \rangle}
+          {\|\Delta_{t,i}\|_2 \,\|g_{t-1}\|_2}
+          \in [-1,1].
+        \]
+
+        \begin{itemize}\setlength{\itemsep}{6pt}
+          \item High $s_{t,i}$: aligned client, whose update
+          points the same way as the previous global update.
+
+          \item Low / negative $s_{t,i}$: divergent client;
+          a possible signal of client drift.
+
+          \item Near-zero norm or $t=0$:
+          use the default upload quota.
+        \end{itemize}
+      \end{block}
+
+      \vspace{0.2cm}
+      \footnotesize
+      We compare update directions,
+      not model weights.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =========================================================================
+% SLIDE 5: PROPOSED METHOD (THRESHOLD + EF)
+% =========================================================================
+\begin{frame}{Proposed Method}{One allocation rule on a shared Top-$K$ + error feedback pipeline}
+  \begin{block}{\color{UCLADeepBlue}Allocation Rule: Adaptive}
+    \small
+    \begin{columns}[c,onlytextwidth]
+      \begin{column}{0.55\textwidth}
+        \[
+          r_{t,i} =
+          \begin{cases}
+            r_{\text{low}} = 0.10 & \text{if } s_{t,i} \ge \tau,\\
+            r_{\text{high}} = 0.30 & \text{if } s_{t,i} < \tau,\\
+            r_{\text{default}} = 0.20 & \text{if } t=0 \text{ or norm}\approx 0,
+          \end{cases}
+        \]
+      \end{column}
+      \begin{column}{0.42\textwidth}
+        $\tau = 0.5$, \quad $k_{t,i} = \lceil r_{t,i} d \rceil$
+
+        \vspace{4pt}
+        \textbf{Key property:} gives \emph{more} coordinates to divergent clients.
+      \end{column}
+    \end{columns}
+  \end{block}
+
+  \vspace{0.08cm}
+  \begin{block}{\color{SlateText}Compressor: Top-$K$ + Error Feedback}
+    \small
+    \begin{columns}[T,onlytextwidth]
+      \begin{column}{0.5\textwidth}
+        Client $i$, each round:
+        \begin{enumerate}\setlength{\itemsep}{1pt}
+          \item Add leftover: $u_{t,i} = \Delta_{t,i} + e_{t,i}$
+          \item Send the $k_{t,i}$ largest: $c_{t,i} = \operatorname{TopK}(u_{t,i}, k_{t,i})$
+          \item Keep the rest: $e_{t+1,i} = u_{t,i} - c_{t,i}$
+        \end{enumerate}
+        Server:
+        \begin{enumerate}\setcounter{enumi}{3}\setlength{\itemsep}{1pt}
+          \item Fill unsent coordinates with zeros; average with weights $n_i/n$.
+        \end{enumerate}
+      \end{column}
+      \begin{column}{0.46\textwidth}
+        \textbf{Why it matters:}
+        \begin{itemize}\setlength{\itemsep}{1pt}
+          \item Small coordinates are delayed, not lost.
+          \item Every compressed method uses it, so methods differ only in $k_{t,i}$.
+        \end{itemize}
+      \end{column}
+    \end{columns}
+  \end{block}
+\end{frame}
+
+% =========================================================================
+% SLIDE 6: EXPERIMENTAL SETUP & FAIRNESS CONTROLS
+% =========================================================================
+\begin{frame}{Experimental Setup \& Fairness Controls}{Fashion-MNIST with exact byte-level accounting}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \textbf{\color{UCLADeepBlue}\small Dataset, Model \& Training}
+      \vspace{3pt}
+      \footnotesize
+      \begin{itemize}\setlength{\itemsep}{2pt}
+        \item \textbf{Dataset:} Fashion-MNIST (55k train / 5k val / 10k test).
+        \item \textbf{Model:} Small PyTorch CNN, $d = 105{,}866$ trainable parameters.
+        \item \textbf{Partitions:} $N=5$ clients, all participate; IID vs.\ non-IID (2 of 10 classes per client).
+        \item \textbf{Optimization:} $T=10$ rounds, 1 local epoch, SGD ($\eta=0.03$, batch 64).
+        \item \textbf{Replicates:} 5 seeds ($256, 512, 1024, 2048, 4096$).
+      \end{itemize}
+
+      \vspace{4pt}
+      \textbf{\color{UCLADeepBlue}\small Metrics}
+      \vspace{3pt}
+      \begin{itemize}\setlength{\itemsep}{2pt}
+        \item Final test accuracy; validation accuracy per round and averaged over rounds 8--10.
+        \item Uplink, downlink, and total bytes.
+        \item Paired $t$-test and Wilcoxon test, paired by seed.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \textbf{\color{UCLADeepBlue}\small Baselines \& Communication Cost}
+      \vspace{3pt}
+      \footnotesize
+      \begin{itemize}\setlength{\itemsep}{2pt}
+        \item \textbf{5 Methods:}
+          \begin{itemize}\setlength{\itemsep}{0pt}
+            \item \scriptsize Dense: all $d$ coordinates.
+            \item \scriptsize Fixed10: $k=10{,}587$.
+            \item \scriptsize Fixed30: $k=31{,}760$.
+            \item \scriptsize Matched: same bytes as Adaptive (key comparison); quota = Adaptive's average per-round uplink, same seed.
+            \item \scriptsize Adaptive: $\tau=0.5$.
+          \end{itemize}
+        \item \textbf{Strict Controls:} Identical init, data splits, local steps, and error feedback per seed.
+        \item \textbf{Byte Accounting (decimal MB, $10^6$ B):}
+          \begin{itemize}\setlength{\itemsep}{2pt}
+            \item \scriptsize Dense broadcast $w_t$: $4d + 13 = 423{,}477$ B/client.
+            \item \scriptsize Sparse uplink: $8k_{t,i} + 13$ B (\texttt{int32} idx + \texttt{float32} val + 13B header).
+          \end{itemize}
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =========================================================================
+% SLIDE 7: MAIN RESULTS - ACCURACY (FIG 1 + TABLES 1 & 2)
+% =========================================================================
+\begin{frame}{Main Results: Adaptive vs.\ Baselines}{Large uplink savings, but no gain over Matched}
+  \centering
+  \renewcommand{\arraystretch}{1.1}
+  \setlength{\tabcolsep}{3.5pt}
+  \resizebox{\linewidth}{!}{%
+    \begin{tabular}{@{}l ccccc ccccc@{}}
+      \toprule
+      & \multicolumn{5}{c}{IID} & \multicolumn{5}{c}{Non-IID} \\
+      \cmidrule(lr){2-6}\cmidrule(l){7-11}
+      Method & Test acc.\ (\%) & Val 8--10 (\%) & Up & Down & Total & Test acc.\ (\%) & Val 8--10 (\%) & Up & Down & Total \\
+      \midrule
+      Dense   & 86.45 $\pm$ 0.06 & 86.82 $\pm$ 0.53 & 21.17 & 21.17 & 42.35 & 67.02 $\pm$ 4.25 & 65.33 $\pm$ 2.82 & 21.17 & 21.17 & 42.35 \\
+      Fixed10 & 86.15 $\pm$ 0.14 & 86.48 $\pm$ 0.54 & 4.24 & 21.17 & 25.41 & 58.98 $\pm$ 3.80 & 58.97 $\pm$ 4.56 & 4.24 & 21.17 & 25.41 \\
+      Fixed30 & 86.41 $\pm$ 0.06 & 86.72 $\pm$ 0.49 & 12.70 & 21.17 & 33.88 & 59.44 $\pm$ 3.48 & 60.61 $\pm$ 2.72 & 12.70 & 21.17 & 33.88 \\
+      \rowcolor{SoftBlue}
+      Matched & 86.20 $\pm$ 0.03 & 86.56 $\pm$ 0.50 & 4.66 & 21.17 & 25.83 & 60.29 $\pm$ 3.82 & 60.71 $\pm$ 3.05 & 12.11 & 21.17 & 33.29 \\
+      \rowcolor{SoftBlue}
+      Adaptive & 86.22 $\pm$ 0.08 & 86.56 $\pm$ 0.48 & 4.66 & 21.17 & 25.83 & 60.03 $\pm$ 4.50 & 60.30 $\pm$ 3.58 & 12.11 & 21.17 & 33.29 \\
+      \bottomrule
+    \end{tabular}%
+  }
+
+  {\tiny\color{MutedGray}Mean $\pm$ SD over 5 seeds after 10 rounds; communication in MB.}
+  \vspace{0.12cm}
+
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \centering
+      \safeincludegraphics[width=\linewidth,height=3.1cm,keepaspectratio]{Experiments_plots/accuracy_mean_std_slides_v2.png}
+
+      {\tiny\color{MutedGray}Final test accuracy per seed (panels use different scales).}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \centering
+      \safeincludegraphics[width=\linewidth,height=3.1cm,keepaspectratio]{Experiments_plots/communication_breakdown_slides_v2.png}
+
+      {\tiny\color{MutedGray}Uplink (solid) and downlink (hatched), MB.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+
+
+% =========================================================================
+% SLIDE 8: ALLOCATION ABLATION - DESIGN (PAPER SEC. 5.5)
+% =========================================================================
+\begin{frame}{Allocation Ablation: Design}{Fix each round's budget, change only who gets more}
+  \begin{block}{\color{CrimsonHighlight}1.\ Why: Adaptive Rarely Separates Clients}
+    \footnotesize
+    Clients almost always fall on the same side of $\tau=0.5$, so Adaptive's quotas differ in only
+    0 / 50 IID and 5 / 50 non-IID seed-rounds.
+  \end{block}
+  \vspace{0pt}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.46\textwidth}
+      \begin{block}{\color{UCLADeepBlue}2.\ Settings: Same Budget $K_t$ per Round}
+        \footnotesize\centering
+        \renewcommand{\arraystretch}{1.05}
+        \setlength{\tabcolsep}{3pt}
+        \begin{tabular}{@{}lcc@{}}
+          & \multicolumn{2}{c}{Adaptive's budget} \\
+          \cmidrule(lr){2-3}
+          & IID & Non-IID \\
+          & \scriptsize 5 seeds & \scriptsize 5 seeds \\
+          \midrule
+          Adaptive & $=$ Uniform & \checkmark \\
+          Reverse Adaptive & $=$ Uniform & \checkmark \\
+          Uniform & \checkmark & \checkmark \\
+          Divergent & \checkmark & \checkmark \\
+          Aligned & \checkmark & \checkmark \\
+          Reweight-aligned & --- & --- \\
+        \end{tabular}%
+        \hspace{2pt}%
+        \begin{tabular}{@{}c@{}}
+          \footnotesize Preset 30\% \\
+          \midrule
+          Non-IID \\
+          \scriptsize 15 seeds \\
+          \midrule
+          --- \\ --- \\ \checkmark \\ \checkmark \\ \checkmark \\ \checkmark \\
+        \end{tabular}
+
+        \vspace{3pt}
+        \scriptsize\color{MutedGray}Adaptive's budget: from the main experiment.\\
+        Preset 30\%: $K_t=N\lceil 0.30d\rceil$, fixed before training.
+      \end{block}
+    \end{column}
+    \begin{column}{0.51\textwidth}
+      \begin{block}{\color{UCLADarkGold}3.\ Allocation Rules: An Illustrative Example}
+        \scriptsize\centering
+        \vspace{-4pt}
+        \[
+          k_{t,i_{\max}} \leftarrow \bar{k}_t + \Delta k_t,\;
+          k_{t,i_{\min}} \leftarrow \bar{k}_t - \Delta k_t,\;
+          \Delta k_t = \lfloor \bar{k}_t/4 \rfloor \;\; \text{(Eq.~4)}
+        \]
+        \vspace{-4pt}
+        \footnotesize
+        \renewcommand{\arraystretch}{1.05}
+        \setlength{\tabcolsep}{4pt}
+        \begin{tabular}{@{}lccccc@{}}
+          Client & 1 & 2 & 3 & 4 & 5 \\
+          $s_{t,i}$ & \scriptsize $-0.1$ & \scriptsize $0.2$ & \scriptsize $0.4$ & \scriptsize $0.6$ & \scriptsize $0.7$ \\
+          \midrule
+          Adaptive & 30 & 30 & 30 & 10 & 10 \\
+          Reverse Adaptive & 10 & 10 & 30 & 30 & 30 \\
+          Uniform & 22 & 22 & 22 & 22 & 22 \\
+          Divergent & \textbf{27.5} & 22 & 22 & 22 & 16.5 \\
+          Aligned & 16.5 & 22 & 22 & 22 & \textbf{27.5} \\
+        \end{tabular}
+
+        \vspace{7pt}
+        \scriptsize\color{MutedGray}\centering Quota = \% of each client's $d$ coordinates sent.\\
+Every row has the same total (Adaptive's budget).
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =========================================================================
+% SLIDE 9: ALLOCATION ABLATION - RESULTS (TABLES 3-4, FIG. 6)
+% =========================================================================
+\begin{frame}{Allocation Ablation: Results}{Divergent hurts; Aligned gains little; no effect without drift}
+  \centering
+  \vspace{-0.2cm}
+  {\scriptsize\bfseries\color{UCLADeepBlue}Final test accuracy (diamond: mean $\pm$ SD; dots: seeds)}\\[1pt]
+  \safeincludegraphics[width=\linewidth,height=3.2cm,keepaspectratio]{Experiments_plots/allocation_accuracy_slides_v2.png}
+  \vspace{0.3cm}
+
+  {\scriptsize\bfseries\color{UCLADeepBlue}Paired differences between methods}\\[2pt]
+  \renewcommand{\arraystretch}{1.05}
+  \setlength{\tabcolsep}{6pt}
+  \resizebox{0.86\linewidth}{!}{%
+    \begin{tabular}{@{}lccc@{}}
+      \toprule
+      Paired difference, pp (wins) & IID, Adaptive's budget & Non-IID, Adaptive's budget & Non-IID, preset 30\%, 15 seeds \\
+      \midrule
+      Divergent $-$ Uniform & $+0.00$ (3/5) & $-2.83$ (0/5) & {\boldmath\bfseries\color{CrimsonHighlight}$-2.92$ (2/15)} \\
+      Aligned $-$ Uniform & $-0.03$ (1/5) & $+2.94$ (5/5) & $+1.18$ (10/15) \\
+      Aligned $-$ Divergent & $-0.03$ (1/5) & $+5.77$ (5/5) & {\boldmath\bfseries\color{TealAccent}$+4.10$ (12/15)} \\
+      Reverse Adaptive $-$ Adaptive & --- & $+1.57$ (3/5) & --- \\
+      Reweight-aligned $-$ Uniform & --- & --- & $-0.37$ (8/15) \\
+      \bottomrule
+    \end{tabular}%
+  }
+
+  \vspace{0.12cm}
+  {\tiny\color{MutedGray}Each cell: mean of per-seed accuracy differences in percentage points (pp), with wins = seeds where the first method scored higher.\\
+  Bold: $p<0.01$ on both paired $t$ and Wilcoxon tests. Five seeds unless noted.\par}
+\end{frame}
+
+% =========================================================================
+% SLIDE 10: DISCUSSION (PAPER SEC. 6)
+% =========================================================================
+\begin{frame}{Discussion}
+  \footnotesize
+  \setlength{\leftmargini}{1.2em}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.47\textwidth}
+      \begin{block}{1. Budget: how many bytes?}
+        \begin{minipage}[t][2.6cm]{\linewidth}
+        \begin{itemize}\setlength{\itemsep}{1pt}
+          \item IID / non-IID, Adaptive vs.\ Dense: $78\%$ / $43\%$ less uplink, with a $0.24$ / $7.0$ pp accuracy drop.
+          \item Adaptive vs.\ Matched: Similar accuracy at the same total uplink cost.
+          \item Fixed10 $\to$ Fixed30 (non-IID): $3\times$ the uplink bytes for a $0.46$ pp accuracy gain.
+        \end{itemize}
+        \end{minipage}
+      \end{block}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{block}{2. Allocation: who gets the bytes?}
+        \begin{minipage}[t][2.6cm]{\linewidth}
+        {\scriptsize\color{MutedGray}Ablation with the same total uplink each round}\par\vspace{2pt}
+        \begin{itemize}\setlength{\itemsep}{1pt}
+          \item Unequal quotas: IID 0/50, non-IID 5/50 rounds.
+          \item When quotas differed, divergent clients got more.
+          \item Non-IID, 15 seeds: vs.\ Uniform, Divergent $-2.92$~pp, Aligned $+1.18$~pp.
+          \item Reweight-aligned showed no clear gain vs.\ Uniform.
+        \end{itemize}
+        \end{minipage}
+      \end{block}
+    \end{column}
+  \end{columns}
+  \vspace{2pt}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.47\textwidth}
+      \begin{block}{3. Deployment cost}
+        \begin{minipage}[t][2.5cm]{\linewidth}
+        \begin{itemize}\setlength{\itemsep}{1pt}
+          \item IID / non-IID: $39\%$ / $21\%$ fewer total bytes vs.\ Dense with caching.
+          \item Caching requires full participation each round.
+          \item No caching: a separate reference broadcast puts Adaptive above Dense in total bytes.
+          \item Ranking adds one round trip: clients send scores, and the server returns quotas.
+        \end{itemize}
+        \end{minipage}
+      \end{block}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{block}{4. Limitations: what they mean}
+        \begin{minipage}[t][2.5cm]{\linewidth}
+        \begin{itemize}\setlength{\itemsep}{1pt}
+          \item One dataset, one label-skew setup, five clients, and ten rounds.
+          \item At $\tau=0.5$, quotas rarely differed. Other thresholds remain untested.
+          \item Gains at Adaptive's budget need more seeds.
+          \item Cosine measures alignment. Usefulness needs testing.
+        \end{itemize}
+        \end{minipage}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =========================================================================
+% SLIDE 11: CONCLUSION & FUTURE WORK (PAPER SEC. 7)
+% =========================================================================
+\newcommand{\why}[1]{\\[-1pt]{\scriptsize\color{MutedGray}#1}}
+\begin{frame}{Conclusion \& Future Work}{Who gets the bytes matters under drift}
+  \small
+  \renewcommand{\arraystretch}{1.2}
+  \begin{block}{What we learned}
+    \begin{itemize}\setlength{\itemsep}{3pt}
+      \item Top-$K$ saved uplink bytes. Adaptive showed no clear gain over Matched.
+      \item Under label skew, Divergent performed worse than Uniform.
+      \item Aligned's gain over Uniform remains uncertain.
+    \end{itemize}
+  \end{block}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.485\textwidth}
+      \begin{block}{Remaining Experiments}
+        \begin{minipage}[t][3.4cm]{\linewidth}
+        \begin{itemize}\setlength{\itemsep}{2pt}
+          \item Extend the Adaptive-budget comparisons to 15 seeds. \why{Check Aligned vs.\ Uniform and Reverse Adaptive vs.\ Adaptive.}
+          \item Sweep $\tau$ from 0.3 to 0.7. \why{Track how often quotas differ and compare accuracy at matched uplink cost.}
+        \end{itemize}
+        \end{minipage}
+      \end{block}
+    \end{column}
+    \begin{column}{0.485\textwidth}
+      \begin{block}{Future Work}
+        \begin{minipage}[t][3.4cm]{\linewidth}
+        \begin{itemize}\setlength{\itemsep}{2pt}
+          \item Compare proportional and uniform allocation at the same budget.
+          \item Vary label skew with Dirichlet splits and test larger models.
+          \item Measure total bytes and coordination latency under partial participation.
+          \item Test whether quota allocation adds value on top of FedProx.
+        \end{itemize}
+        \end{minipage}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =========================================================================
+% REFERENCES (numbering matches the paper and slide 3)
+% =========================================================================
+\begin{frame}[plain]{References}
+  \footnotesize
+  \setlength{\columnsep}{0.5cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \begin{enumerate}[{[1]}]\setlength{\itemsep}{5pt}
+        \item B. McMahan et al. Communication-Efficient Learning of Deep Networks from Decentralized Data. \emph{AISTATS}, 2017.
+        \item T. Li et al. Federated Optimization in Heterogeneous Networks (FedProx). \emph{MLSys}, 2020.
+        \item S. P. Karimireddy et al. SCAFFOLD: Stochastic Controlled Averaging for Federated Learning. \emph{ICML}, 2020.
+        \item Y. Lin et al. Deep Gradient Compression. \emph{ICLR}, 2018.
+        \item F. Sattler et al. Robust and Communication-Efficient Federated Learning from Non-IID Data. \emph{IEEE TNNLS}, 2020.
+        \item S. U. Stich, J.-B. Cordonnier, and M. Jaggi. Sparsified SGD with Memory. \emph{NeurIPS}, 2018.
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \begin{enumerate}[{[1]}]\setcounter{enumi}{6}\setlength{\itemsep}{5pt}
+        \item P. Han, S. Wang, and K. K. Leung. Adaptive Gradient Sparsification for Efficient Federated Learning. \emph{ICDCS}, 2020.
+        \item R. H\"onig, Y. Zhao, and R. Mullins. DAdaQuant: Doubly-adaptive Quantization for Communication-efficient FL. \emph{ICML}, 2022.
+        \item X. Sun et al. DCCF: Dynamic Co-optimizing Client Selection and Gradient Compression. \emph{Expert Systems with Applications}, 2026.
+        \item L. Wang, W. Wang, and B. Li. CMFL: Mitigating Communication Overhead for Federated Learning. \emph{ICDCS}, 2019.
+        \item E. Ozfatura, K. Ozfatura, and D. G\"und\"uz. Time-Correlated Sparsification for Communication-Efficient FL. arXiv:2101.08837, 2021.
+        \item S. P. Karimireddy et al. Error Feedback Fixes SignSGD and Other Gradient Compression Schemes. \emph{ICML}, 2019.
+      \end{enumerate}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =========================================================================
+% APPENDIX (for 15-minute TA Q&A)
+% =========================================================================
+\appendix
+\inbackuptrue
+
+\begin{frame}{Appendix A: Per-Seed Final Test Accuracy Heatmap}{Seed-level variance across all 5 seeds}
+  \centering
+  \safeincludegraphics[width=0.90\linewidth,height=5.1cm,keepaspectratio]{Experiments_plots/accuracy_per_seed_slides_v2.png}
+  \vspace{0.12cm}
+
+  {\scriptsize\color{MutedGray}Final test accuracy (\%) per seed after 10 rounds. Cross-seed variance reflects partition difficulty, motivating within-seed paired comparisons.}
+\end{frame}
+
+\begin{frame}{Appendix B: Validation Accuracy Curves}{IID converges smoothly; non-IID compressed runs oscillate late}
+  \centering
+  \safeincludegraphics[width=\linewidth,height=6.2cm,keepaspectratio]{Experiments_plots/accuracy_curves_slides_v2.png}
+
+  {\scriptsize\color{MutedGray}Validation accuracy vs.\ round (left) and cumulative uplink (right), mean over five seeds; upper-left is more efficient.\par}
+\end{frame}
+
+\begin{frame}{Appendix C: Allocation Ablation Accuracy}{Same bytes within each column}
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.2}
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    & IID & Non-IID & Non-IID \\
+    & Adaptive's budget & Adaptive's budget & Preset 30\%, 15 seeds \\
+    \midrule
+    Adaptive         & --- & $60.032 \pm 4.501$ & --- \\
+    Reverse Adaptive & --- & $61.598 \pm 3.958$ & --- \\
+    Uniform          & $86.204 \pm 0.096$ & $60.966 \pm 3.736$ & $62.871 \pm 4.090$ \\
+    Divergent        & $\boldsymbol{86.208 \pm 0.095}$ & $58.136 \pm 5.443$ & $59.951 \pm 4.177$ \\
+    Aligned          & $86.176 \pm 0.070$ & $\boldsymbol{63.906 \pm 4.011}$ & $\boldsymbol{64.051 \pm 3.511}$ \\
+    Reweight-aligned & --- & --- & $62.502 \pm 6.730$ \\
+    \midrule
+    Uplink per run   & 4.66 MB & 12.11 MB & 12.71 MB \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.3cm}
+  {\scriptsize\color{MutedGray}Final test accuracy (\%, mean $\pm$ SD) of each allocation rule; all methods in a column send the same bytes. Five seeds unless noted; every method adds the same 21.174 MB downlink. Bold: highest accuracy in each column.\par}
+\end{frame}
+
+\begin{frame}{Appendix D: Paired Tests}{Per-seed differences in final test accuracy}
+  \centering
+  \footnotesize
+  \renewcommand{\arraystretch}{1.0}
+  \begin{tabular}{@{}lrcrr@{}}
+    \toprule
+    Comparison & Mean (pp) & Wins & $p_t$ & $p_W$ \\
+    \midrule
+    \multicolumn{5}{@{}l}{\textit{IID, Adaptive's budget}} \\
+    Divergent $-$ Uniform & $+0.004$ & 3/5 & 0.910 & 1.000 \\
+    Aligned $-$ Uniform & $-0.028$ & 1/5 & 0.231 & 0.188 \\
+    Aligned $-$ Divergent & $-0.032$ & 1/5 & 0.235 & 0.313 \\
+    \midrule
+    \multicolumn{5}{@{}l}{\textit{Non-IID, Adaptive's budget}} \\
+    Divergent $-$ Uniform & $-2.830$ & 0/5 & 0.037 & 0.063 \\
+    Aligned $-$ Uniform & $+2.940$ & 5/5 & 0.150 & 0.063 \\
+    Aligned $-$ Divergent & $+5.770$ & 5/5 & 0.043 & 0.063 \\
+    Reverse Adaptive $-$ Adaptive$^{a}$ & $+1.566$ & 3/5 & 0.339 & 0.250 \\
+    \midrule
+    \multicolumn{5}{@{}l}{\textit{Non-IID, preset 30\% budget, 15 seeds}} \\
+    \textbf{Divergent $-$ Uniform} & $\mathbf{-2.920}$ & \textbf{2/15} & \textbf{0.003} & \textbf{0.002} \\
+    Aligned $-$ Uniform & $+1.181$ & 10/15 & 0.100 & 0.121 \\
+    \textbf{Aligned $-$ Divergent} & $\mathbf{+4.101}$ & \textbf{12/15} & \textbf{0.002} & \textbf{0.003} \\
+    Reweight-aligned $-$ Uniform & $-0.369$ & 8/15 & 0.802 & 0.934 \\
+    Aligned $-$ Reweight-aligned & $+1.549$ & 8/15 & 0.247 & 0.359 \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.15cm}
+  {\scriptsize\color{MutedGray}Per-seed accuracy differences between allocation rules: mean, seeds won by the first method, paired $t$-test ($p_t$) and exact Wilcoxon signed-rank test ($p_W$). Bold: $p<0.01$ on both tests. $^{a}$Main-experiment Adaptive; one tied seed dropped from $p_W$.\par}
+\end{frame}
+
+\end{document}

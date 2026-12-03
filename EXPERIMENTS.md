@@ -45,7 +45,12 @@ Fashion-MNIST · SmallCNN (d=105,866) · 5 clients · 10 rounds · seeds 256/512
 
 方法：`replay_adaptive`、`reverse_matched`、`uniform_matched`、`rank_adaptive`、`rank_reverse`、`reweight_high`（仅 fixed30）。
 
-## 3. 作图 / 论文
+## 3. τ sweep（主实验拓展）— `tau_sweep/`
+
+τ ∈ {0.0,…,0.8}（0.5 复用原结果），每个 τ 跑 `adaptive` + `matched`，5 seeds × IID/non-IID，共 160 runs。
+只读复用 `parallel_5seeds_r10/` 的 worker 与 config。入口 `colab_tau_sweep.ipynb`，详见 `tau_sweep/README.md`。
+
+## 4. 作图 / 论文
 
 - `v2/make_figures_v2.py`：读主实验 csv → `v2/Experiments_plots/*_v2.png`（论文 v2 用）。
 - `v1/`、`v2/`：论文、slides、讲稿。

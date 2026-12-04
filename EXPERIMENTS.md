@@ -50,6 +50,38 @@ Fashion-MNIST · SmallCNN (d=105,866) · 5 clients · 10 rounds · seeds 256/512
 τ ∈ {0.0,…,0.8}（0.5 复用原结果），每个 τ 跑 `adaptive` + `matched`，5 seeds × IID/non-IID，共 160 runs。
 只读复用 `parallel_5seeds_r10/` 的 worker 与 config。入口 `colab_tau_sweep.ipynb`，详见 `tau_sweep/README.md`。
 
+### 结果（2026-12-03 跑完，160/160）
+
+`analyze.py` 的输出（`runs.csv`/`table.csv`/`paired.csv`/`accuracy_vs_uplink.png`）已从 Drive 拷到本地 `tau_sweep/`。各 run 的原始数据 `output/seed_*/` 只在 Drive 上。
+下表是 `paired.csv`：adaptive − matched 的最终测试准确率，按 seed 配对，n=5。
+`high_share` = 以 30% 发送的 client-round 占比（s < τ）；`mixed_rounds` = 每个 run 9 个打分轮中，client 额度不一样的轮数。
+
+| setting | τ | test_diff_mean | std | adaptive_wins | last3_diff | high_share | mixed_rounds |
+|---|---|---|---|---|---|---|---|
+| iid | 0.0–0.5 | +0.00014 | 0.00064 | 3/5 | +0.00008 | 0.00 | 0.0 |
+| iid | 0.6 | +0.00030 | 0.00041 | 3/5 | −0.00029 | 0.31 | 1.0 |
+| iid | 0.7 | +0.00036 | 0.00043 | 4/5 | +0.00005 | 0.59 | 1.2 |
+| iid | 0.8 | −0.00004 | 0.00049 | 1/5 | −0.00016 | 0.87 | 1.6 |
+| noniid | 0.0 | −0.03352 | 0.02855 | 1/5 | −0.05541 | 0.23 | 4.8 |
+| noniid | 0.1 | −0.05046 | 0.03816 | 0/5 | −0.03683 | 0.39 | 6.8 |
+| noniid | 0.2 | −0.00598 | 0.04278 | 4/5 | −0.02240 | 0.61 | 8.4 |
+| noniid | 0.3 | −0.00818 | 0.02423 | 3/5 | −0.02708 | 0.74 | 7.6 |
+| noniid | 0.4 | −0.00478 | 0.02981 | 2/5 | −0.02696 | 0.90 | 4.2 |
+| noniid | 0.5 | −0.00262 | 0.02808 | 3/5 | −0.00412 | 0.98 | 1.0 |
+| noniid | 0.6–0.8 | +0.00926 | 0.01575 | 4/5 | +0.00081 | 1.00 | 0.0 |
+
+结论：
+- **在任何 τ 下，adaptive 都没有稳定优于同上行量的 matched。** 在测试的 τ 范围内，相似度分配本身没有带来收益。
+- **IID 下 adaptive 基本不起作用。** τ ≤ 0.5 时没有 client 低于阈值，结果等价于 fixed10。τ ≥ 0.6 时只有约 1.5 轮出现额度不同，差异小于 0.0005，在噪声范围内。
+- **non-IID 下，只要 adaptive 真的在区分 client（τ 0.0–0.4，mixed_rounds 4–8），它都输给 matched。** τ=0.1 时 0/5 胜，平均低 5 个点；τ=0.0 时低 3.4 个点。也就是说，给"漂移"的 client 更多额度、给其他 client 更少，不如所有 client 平均分配同样的总预算。这和 `adaptive_budget_code/` 消融实验问的是同一个问题，可以对照着看。
+- **non-IID τ ≥ 0.6 的 +0.009 不算 adaptive 的收益。** 这时所有 client 都发 30%，退化成 fixed30。0.6–0.8 三行完全相同，t ≈ 1.3，不显著。剩下的差异可能来自第 1 轮：adaptive 第 1 轮还没有相似度，用默认的 20%；matched 每轮都用平均 k。
+- 两端的退化与 README 的预期一致（IID τ ≤ 0.5 ≈ fixed10，non-IID τ ≥ 0.6 ≈ fixed30），说明 sweep 本身没有跑错。
+
+### 运行记录
+- 中途 Colab 账号的 GPU 额度用完，runtime 被回收，当时完成了 104/160。之后换了另一个 Google 账号，通过共享文件夹并添加到 MyDrive 的快捷方式，继续跑完剩下的部分。
+- runtime 重置后，除了第 1、4 节，**还要重新运行第 2 节**：`/content/fashion_mnist` 会被清空。notebook 开头只写了第 1、4 节，这一点不全。
+- Drive 上的 notebook 里，`REPO` 路径是 `MyDrive/client-drift-adaptive-sparsification`，和本地副本不一样。
+
 ## 4. 作图 / 论文
 
 - `v2/make_figures_v2.py`：读主实验 csv → `v2/Experiments_plots/*_v2.png`（论文 v2 用）。

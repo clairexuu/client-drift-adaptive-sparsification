@@ -82,7 +82,18 @@ Fashion-MNIST · SmallCNN (d=105,866) · 5 clients · 10 rounds · seeds 256/512
 - runtime 重置后，除了第 1、4 节，**还要重新运行第 2 节**：`/content/fashion_mnist` 会被清空。notebook 开头只写了第 1、4 节，这一点不全。
 - Drive 上的 notebook 里，`REPO` 路径是 `MyDrive/client-drift-adaptive-sparsification`，和本地副本不一样。
 
-## 4. 作图 / 论文
+## 4. Label skew（Dirichlet α）— `label_skew/`
+
+问题：label skew 程度不同时，相似度分配是否有用？τ sweep 只覆盖了最极端的 2-shard 划分，所以这里把 skew 程度作为连续变量来扫。
+另外，固定 τ 的含义会随 skew 程度变化（同样 τ=0.5，IID 下没有 client 低于阈值，2-shard 下几乎全部低于阈值），所以同时跑一个预算固定的分位数规则作对照。
+
+- 划分：对每个类别，按 Dir(α) 抽出的比例把该类样本分给 5 个 client；如果有 client 少于 500 个样本，就重新抽。α ∈ {0.1, 0.3, 1, 10}；IID 和 2-shard 两端直接复用主实验的结果。
+- 方法：`adaptive`（τ=0.5）、`matched`、`quantile`（每轮相似度最低的 2 个 client 用 30%，其余用 10%，每轮预算恒为 18%）、`quantile_matched`、`fixed10`、`fixed30`。
+- 参数沿用 `config.json`：5 seeds、10 rounds，共 4×6×5 = 120 runs，T4 上约 4.5 小时。
+- `sweep.py` 只读复用主实验的 worker。它有自己的 `run_one`，因为分位数规则要在所有 client 训练完之后才能决定额度；self-check 断言 adaptive/matched/fixed 三种方法的结果和原 worker 逐位一致。
+- 入口是 `colab_label_skew.ipynb`，详见 `label_skew/README.md`。
+
+## 5. 作图 / 论文
 
 - `v2/make_figures_v2.py`：读主实验 csv → `v2/Experiments_plots/*_v2.png`（论文 v2 用）。
 - `v1/`、`v2/`：论文、slides、讲稿。

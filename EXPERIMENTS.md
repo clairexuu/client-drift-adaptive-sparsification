@@ -93,6 +93,33 @@ Fashion-MNIST · SmallCNN (d=105,866) · 5 clients · 10 rounds · seeds 256/512
 - `sweep.py` 只读复用主实验的 worker。它有自己的 `run_one`，因为分位数规则要在所有 client 训练完之后才能决定额度；self-check 断言 adaptive/matched/fixed 三种方法的结果和原 worker 逐位一致。
 - 入口是 `colab_label_skew.ipynb`，详见 `label_skew/README.md`。
 
+### 结果（2026-12-04 跑完，120/120）
+
+`analyze.py` 的输出（`runs.csv`/`table.csv`/`paired.csv`/`similarity.csv`/`label_skew.png`）已从 Drive 拷到本地 `label_skew/`。各 run 的原始数据 `output/seed_*/` 只在 Drive 上。
+2-shard 和 IID 两端是主实验的结果（没有 quantile）。
+下表来自 `paired.csv`：规则 − 对应 matched 的最终测试准确率，按 seed 配对，n=5。
+`below_tau` 来自 `similarity.csv`，是 s < 0.5 的 client-round 占比；`mixed` 是 9 个打分轮中 client 额度不一样的轮数。
+
+| 划分 | below_tau | adaptive − matched | wins | mixed | quantile − q_matched | wins |
+|---|---|---|---|---|---|---|
+| 2-shard | 0.98 | −0.0026 | 3/5 | 1.0 | — | — |
+| α=0.1 | 0.81 | **−0.0230** | 1/5 | 6.2 | −0.0001 | 3/5 |
+| α=0.3 | 0.69 | −0.0057 | 2/5 | 6.8 | +0.0002 | 2/5 |
+| α=1 | 0.40 | −0.0006 | 2/5 | 6.4 | −0.0005 | 1/5 |
+| α=10 | 0.13 | +0.0009 | 4/5 | 2.0 | −0.0011 | 2/5 |
+| IID | 0.00 | +0.0001 | 3/5 | 0.0 | — | — |
+
+结论：
+- **固定 τ 的含义确实随 skew 变化。** s 的中位数从 0.18（2-shard）单调升到 0.63（IID），低于 τ=0.5 的比例从 98% 降到 0%。所以在两端，adaptive 几乎不区分 client。
+- **adaptive 在任何 skew 下都没有稳定优于 matched。** 它真正在区分 client 的 α=0.1/0.3（mixed 6–7 轮），恰恰是它输得最多的地方（α=0.1 低 2.3 个点，1/5 胜）。这和 τ sweep 的结论一致。
+- **分位数规则每轮都在区分 client（mixed=9），但和 quantile_matched 没有差别。** 所有 |diff| ≤ 0.0011，胜场 1–3/5。换成预算固定、含义不随 skew 变化的规则，也没有带来收益。
+- **上行预算本身对准确率影响也很小。** 10 轮内 fixed10 和 fixed30 只差 0.2–0.6 个点（α=0.1：0.750 vs 0.756），所以不管怎么分配，可提升的空间都很小。这是对整个负结果的一个重要限定：结论只适用于这个 10 轮、5 client 的设置。
+
+### 运行记录
+- 第一个账号（clairexu414）跑到 35/120 时 GPU 额度用完。之后换到另一个账号（Colab `authuser=1`），重新运行第 1、2、4 节，未完成的 run 从 checkpoint 续跑。
+- 中途浏览器因为长时间不活动断开过一次（80/120）。点"重新连接"后还是同一个 runtime，worker 仍在跑，所以只重跑了第 5 节，没有重跑第 4 节。
+- 在新账号里打开共享的 notebook 时，Colab 会弹出"此笔记本并非由 Google 创建"的警告，需要点"仍然运行"。
+
 ## 5. 作图 / 论文
 
 - `v2/make_figures_v2.py`：读主实验 csv → `v2/Experiments_plots/*_v2.png`（论文 v2 用）。
